@@ -1,0 +1,42 @@
+name = "refactor-module"
+description = "Incremental module refactor with parallel non-overlapping changes, integration and review."
+
+[[tasks]]
+id = "explore"
+title = "Map the module"
+prompt = "Map the module to refactor for: {goal}\nDocument public API, callers, invariants and test commands."
+role = "explorer"
+deps = []
+claimed_files = []
+
+[[tasks]]
+id = "refactor-a"
+title = "Refactor module core"
+prompt = "Refactor the internal core of the module for: {goal}\nPreserve behavior and public APIs; work only in src/core paths."
+role = "coder"
+deps = ["explore"]
+claimed_files = ["src/core"]
+
+[[tasks]]
+id = "refactor-b"
+title = "Refactor module adapters"
+prompt = "Refactor module adapters/boundaries for: {goal}\nPreserve behavior and public APIs; work only in src/adapters paths."
+role = "coder"
+deps = ["explore"]
+claimed_files = ["src/adapters"]
+
+[[tasks]]
+id = "integrate"
+title = "Integrate refactor branches"
+prompt = "Integrate the parallel refactor branches for: {goal}\nResolve conflicts and ensure consistent naming."
+role = "integrator"
+deps = ["refactor-a", "refactor-b"]
+claimed_files = ["src"]
+
+[[tasks]]
+id = "review"
+title = "Review the refactor"
+prompt = "Review the completed refactor for: {goal}\nCheck behavior preservation, API compatibility and test coverage."
+role = "reviewer"
+deps = ["integrate"]
+claimed_files = []

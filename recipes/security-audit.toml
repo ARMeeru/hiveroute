@@ -1,0 +1,42 @@
+name = "security-audit"
+description = "Parallel security audit of auth code and dependencies, remediation, verification and report."
+
+[[tasks]]
+id = "scan-auth"
+title = "Audit authentication and authorization"
+prompt = "Audit authentication, authorization and secret handling in this project for: {goal}\nList concrete findings with file references."
+role = "explorer"
+deps = []
+claimed_files = []
+
+[[tasks]]
+id = "scan-deps"
+title = "Audit dependencies and supply chain"
+prompt = "Audit dependencies, lockfiles, CI workflows and build scripts for: {goal}\nList concrete risks with file references."
+role = "explorer"
+deps = []
+claimed_files = []
+
+[[tasks]]
+id = "remediate"
+title = "Apply security fixes"
+prompt = "Fix the confirmed findings for: {goal}\nKeep changes minimal and add defensive tests where possible."
+role = "coder"
+deps = ["scan-auth", "scan-deps"]
+claimed_files = ["src", "Cargo.toml"]
+
+[[tasks]]
+id = "verify"
+title = "Security review of fixes"
+prompt = "Review the remediation for: {goal}\nVerify each finding is fixed and no new weakness was introduced."
+role = "reviewer"
+deps = ["remediate"]
+claimed_files = []
+
+[[tasks]]
+id = "report"
+title = "Write security report"
+prompt = "Write a concise security report for: {goal}\nSummarize findings, fixes, residual risk and follow-ups."
+role = "doc-writer"
+deps = ["verify"]
+claimed_files = ["docs"]

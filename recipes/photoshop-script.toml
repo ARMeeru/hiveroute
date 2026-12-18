@@ -1,0 +1,34 @@
+name = "photoshop-script"
+description = "Plan and write a Photoshop JSX/UXP script, verify it runs without exceptions and review."
+
+[[tasks]]
+id = "plan"
+title = "Plan the Photoshop script"
+prompt = "Plan a Photoshop JSX/UXP script for: {goal}\nIdentify document setup, layers, actions, error handling and expected outputs."
+role = "planner"
+deps = []
+claimed_files = []
+
+[[tasks]]
+id = "script"
+title = "Write the Photoshop JSX/UXP script"
+prompt = "Write the Photoshop JSX/UXP script for: {goal}\nMake failures explicit and avoid destructive changes outside the target document."
+role = "coder"
+deps = ["plan"]
+claimed_files = ["scripts"]
+
+[[tasks]]
+id = "check"
+title = "Verify the Photoshop script"
+prompt = "Verify the Photoshop JSX/UXP script for: {goal}\nCheck execution/no-exception behavior and document the result."
+role = "tester"
+deps = ["script"]
+claimed_files = []
+
+[[tasks]]
+id = "review"
+title = "Review the Photoshop script"
+prompt = "Review the Photoshop script and verification for: {goal}\nCheck correctness, document side effects and error handling."
+role = "reviewer"
+deps = ["check"]
+claimed_files = []

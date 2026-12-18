@@ -1,0 +1,34 @@
+name = "bugfix"
+description = "Investigate a bug, implement a focused fix, add regression tests and review."
+
+[[tasks]]
+id = "explore"
+title = "Reproduce and locate the bug"
+prompt = "Investigate this bug: {goal}\nFind the failing path, relevant files, existing tests and reproduction commands. Share concise facts on the blackboard."
+role = "explorer"
+deps = []
+claimed_files = []
+
+[[tasks]]
+id = "fix"
+title = "Implement the fix"
+prompt = "Fix this bug: {goal}\nUse the explorer's facts, make the smallest correct change and avoid unrelated refactors."
+role = "coder"
+deps = ["explore"]
+claimed_files = ["src"]
+
+[[tasks]]
+id = "tests"
+title = "Add regression tests"
+prompt = "Add regression tests for this bug: {goal}\nCover the exact failure and boundary cases; work only in test paths."
+role = "tester"
+deps = ["explore"]
+claimed_files = ["tests"]
+
+[[tasks]]
+id = "review"
+title = "Review the fix"
+prompt = "Review the fix and regression tests for: {goal}\nCheck correctness, edge cases and unintended changes. Do not edit files."
+role = "reviewer"
+deps = ["fix", "tests"]
+claimed_files = []

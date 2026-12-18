@@ -1,0 +1,42 @@
+name = "feature-tests"
+description = "Build a feature with tests, documentation, parallel implementation branches and review."
+
+[[tasks]]
+id = "explore"
+title = "Explore the codebase"
+prompt = "Explore the project before implementing: {goal}\nIdentify relevant modules, conventions, build/test commands and risks as blackboard facts."
+role = "explorer"
+deps = []
+claimed_files = []
+
+[[tasks]]
+id = "core"
+title = "Implement core feature logic"
+prompt = "Implement the core logic for: {goal}\nUse the explorer's facts; write focused changes under src/."
+role = "coder"
+deps = ["explore"]
+claimed_files = ["src"]
+
+[[tasks]]
+id = "docs"
+title = "Document the feature"
+prompt = "Document: {goal}\nUpdate docs and README where appropriate; do not change source files."
+role = "doc-writer"
+deps = ["explore"]
+claimed_files = ["docs", "README.md"]
+
+[[tasks]]
+id = "tests"
+title = "Write tests for the feature"
+prompt = "Write tests for: {goal}\nCover normal and edge cases; work only in tests/."
+role = "tester"
+deps = ["explore"]
+claimed_files = ["tests"]
+
+[[tasks]]
+id = "review"
+title = "Review feature, tests and docs"
+prompt = "Review all work for: {goal}\nReport concrete issues and missing checks. Do not edit files."
+role = "reviewer"
+deps = ["core", "docs", "tests"]
+claimed_files = []

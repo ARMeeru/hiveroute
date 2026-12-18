@@ -1,4 +1,4 @@
-﻿//! Scripted fake Codex App Server for deterministic HiveRoute tests and demos.
+//! Scripted fake Codex App Server for deterministic HiveRoute tests and demos.
 //!
 //! Speaks the same newline-delimited JSON-RPC shape as `codex app-server` 0.174.0 (no
 //! `jsonrpc` member on the wire). Scenarios are selected with `--scenario <name>` and every
@@ -59,7 +59,10 @@ impl Fake {
     }
 
     fn err(&self, out: &mut impl Write, id: Value, code: i64, message: &str) {
-        self.send(out, json!({"id": id, "error": {"code": code, "message": message}}));
+        self.send(
+            out,
+            json!({"id": id, "error": {"code": code, "message": message}}),
+        );
     }
 
     fn notify(&self, out: &mut impl Write, method: &str, params: Value) {
@@ -179,10 +182,19 @@ impl Fake {
             }
             "account/read" => match self.scenario.as_str() {
                 "login_required" => {
-                    self.ok(out, id, json!({"account": null, "userId": null, "requiresOpenaiAuth": true}));
+                    self.ok(
+                        out,
+                        id,
+                        json!({"account": null, "userId": null, "requiresOpenaiAuth": true}),
+                    );
                 }
                 "auth_unknown" => {
-                    self.err(out, id, -32600, "Invalid request: unknown variant `account/read`");
+                    self.err(
+                        out,
+                        id,
+                        -32600,
+                        "Invalid request: unknown variant `account/read`",
+                    );
                 }
                 _ => {
                     self.ok(
@@ -266,7 +278,11 @@ impl Fake {
                     .to_string();
                 self.turn_seq += 1;
                 let turn_id = format!("fake-turn-{}", self.turn_seq);
-                let ctx = TurnCtx { thread_id, turn_id, cwd };
+                let ctx = TurnCtx {
+                    thread_id,
+                    turn_id,
+                    cwd,
+                };
 
                 if self.scenario == "limit_error" {
                     self.err(
@@ -291,15 +307,18 @@ impl Fake {
             "turn/interrupt" => {
                 self.ok(out, id, json!({}));
                 let t = self.turn.clone().or_else(|| {
-                    params.get("threadId").and_then(Value::as_str).map(|th| TurnCtx {
-                        thread_id: th.to_string(),
-                        turn_id: params
-                            .get("turnId")
-                            .and_then(Value::as_str)
-                            .unwrap_or("fake-turn-1")
-                            .to_string(),
-                        cwd: "C:\\fake\\project".into(),
-                    })
+                    params
+                        .get("threadId")
+                        .and_then(Value::as_str)
+                        .map(|th| TurnCtx {
+                            thread_id: th.to_string(),
+                            turn_id: params
+                                .get("turnId")
+                                .and_then(Value::as_str)
+                                .unwrap_or("fake-turn-1")
+                                .to_string(),
+                            cwd: "C:\\fake\\project".into(),
+                        })
                 });
                 if let Some(t) = t {
                     self.notify(
@@ -321,9 +340,7 @@ impl Fake {
     }
 
     fn begin_turn(&mut self, ctx: TurnCtx, out: &mut impl Write) {
-        let turn_notif = |status: &str, error: Value| {
-            json!({"threadId": ctx.thread_id, "turn": {"id": ctx.turn_id, "status": status, "items": [], "error": error}})
-        };
+        let turn_notif = |status: &str, error: Value| json!({"threadId": ctx.thread_id, "turn": {"id": ctx.turn_id, "status": status, "items": [], "error": error}});
         match self.scenario.as_str() {
             "approval_command" => {
                 self.notify(out, "turn/started", json!({"threadId": ctx.thread_id, "turn": {"id": ctx.turn_id, "status": "inProgress", "items": [], "error": null}}));
@@ -526,8 +543,16 @@ impl Fake {
                 let perms = result.get("permissions").and_then(Value::as_object);
                 let has_any = perms.is_some_and(|m| !m.is_empty());
                 if has_any {
-                    let scope = result.get("scope").and_then(Value::as_str).unwrap_or("turn");
-                    self.delta(out, &ctx, "item-1", &format!("permissions granted scope={scope}"));
+                    let scope = result
+                        .get("scope")
+                        .and_then(Value::as_str)
+                        .unwrap_or("turn");
+                    self.delta(
+                        out,
+                        &ctx,
+                        "item-1",
+                        &format!("permissions granted scope={scope}"),
+                    );
                     self.notify(out, "turn/completed", turn_completed("completed", None));
                 } else {
                     self.delta(out, &ctx, "item-1", "permissions denied");

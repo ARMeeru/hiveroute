@@ -25,6 +25,11 @@ pub enum FakeBehavior {
         delay: Duration,
         response: String,
     },
+    /// Writes a unique file `<cwd>/<dir>/<hash-of-prompt>.txt` then completes (for swarm/merge tests).
+    WriteUnique {
+        dir: String,
+        response: String,
+    },
     RateLimit,
     LimitExhausted,
     Fail(String),
@@ -300,6 +305,21 @@ impl Provider for FakeProvider {
             FakeBehavior::Fail(msg) => {
                 return Err(ProviderError::ProcessExited(msg.clone()));
             }
+            FakeBehavior::WriteUnique { dir, .. } => {
+                let cwd = req.cwd.clone().unwrap_or_else(|| session.cwd.clone());
+                let dir_path = cwd.join(dir);
+                std::fs::create_dir_all(&dir_path)
+                    .map_err(|e| ProviderError::Io(format!("fake write failed: {e}")))?;
+                // Stable short hash of prompt so parallel tasks touch different files.
+                let mut h: u64 = 1469598103934665603;
+                for b in req.prompt.as_bytes() {
+                    h ^= u64::from(*b);
+                    h = h.wrapping_mul(1099511628211);
+                }
+                let path = dir_path.join(format!("{:016x}.txt", h));
+                std::fs::write(&path, &req.prompt)
+                    .map_err(|e| ProviderError::Io(format!("fake write failed: {e}")))?;
+            }
             _ => {}
         }
         self.turn_seq += 1;
@@ -369,6 +389,25 @@ impl Provider for FakeProvider {
                 }
                 FakeBehavior::Echo => {
                     let response = format!("Fake response for: {}", active.prompt);
+                    active.stage = TurnStage::Finished;
+                    self.completed.insert(turn_id.clone());
+                    Ok(vec![
+                        ProviderEvent::TurnStarted {
+                            turn_id: turn_id.clone(),
+                        },
+                        ProviderEvent::TextDelta {
+                            turn_id: turn_id.clone(),
+                            text: response,
+                        },
+                        ProviderEvent::TurnCompleted {
+                            turn_id,
+                            status: ProviderTurnStatus::Completed,
+                            error: None,
+                            summary: None,
+                        },
+                    ])
+                }
+                FakeBehavior::WriteUnique { response, .. } => {
                     active.stage = TurnStage::Finished;
                     self.completed.insert(turn_id.clone());
                     Ok(vec![

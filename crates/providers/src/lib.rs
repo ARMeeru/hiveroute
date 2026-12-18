@@ -7,14 +7,23 @@ use std::path::PathBuf;
 use std::time::Duration;
 use thiserror::Error;
 
+pub mod acp;
+pub mod cli_agents;
 pub mod codex;
 pub mod discovery;
 pub mod fake;
+pub mod openai_compat;
 pub mod process;
 
+pub use acp::{AcpProvider, AcpProviderConfig};
+pub use cli_agents::{ClaudeCodeProvider, CliAgentConfig, OpenCodeProvider};
 pub use codex::{CodexProvider, CodexProviderConfig};
 pub use discovery::{detect_codex, detect_command, WslDetection};
 pub use fake::{FakeBehavior, FakeProvider, FakeScript};
+pub use openai_compat::{
+    detect_cli_executable, discover_local_endpoint, probe_local_endpoints, OpenAiCompatConfig,
+    OpenAiCompatProvider,
+};
 
 /// Kinds of providers supported by the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

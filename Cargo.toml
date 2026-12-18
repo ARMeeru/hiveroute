@@ -37,6 +37,7 @@ tempfile = "3"
 toml = "0.8"
 rusqlite = { version = "0.32", features = ["bundled"] }
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
+base64 = "0.22"
 clap = { version = "4", features = ["derive", "env"] }
 clap_complete = "4"
 ratatui = "0.29"

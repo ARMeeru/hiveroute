@@ -1,0 +1,17 @@
+{
+    "id":  "task_027",
+    "prompt":  "Add property tests for the router determinism guarantee.",
+    "files":  [
+                  "crates/router/tests/determinism.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "tests",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Property-based tests for a pure function."
+}

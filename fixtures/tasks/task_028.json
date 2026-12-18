@@ -1,0 +1,17 @@
+{
+    "id":  "task_028",
+    "prompt":  "Update the README with the new install instructions.",
+    "files":  [
+                  "README.md"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "docs",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Simple documentation edit."
+}

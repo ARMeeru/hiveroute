@@ -1,0 +1,17 @@
+{
+    "id":  "task_036",
+    "prompt":  "Write a shader node group for a procedural wood material in Blender.",
+    "files":  [
+                  "materials/wood.blend"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "blender",
+                     "risks":  [
+                                   "domain_tool"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Material authoring."
+}

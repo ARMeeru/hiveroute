@@ -1,0 +1,17 @@
+{
+    "id":  "task_013",
+    "prompt":  "Implement retry with exponential backoff for provider requests.",
+    "files":  [
+                  "crates/providers/src/http.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "feature",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Contained networking feature."
+}

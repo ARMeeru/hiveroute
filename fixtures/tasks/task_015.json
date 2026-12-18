@@ -1,0 +1,17 @@
+{
+    "id":  "task_015",
+    "prompt":  "Add full-text search over session messages using SQLite FTS5.",
+    "files":  [
+                  "crates/core/src/search.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "feature",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Database-backed feature."
+}

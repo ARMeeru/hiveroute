@@ -1,0 +1,17 @@
+{
+    "id":  "task_008",
+    "prompt":  "Fix the crash in the settings dialog when the theme is toggled.",
+    "files":  [
+                  "apps/desktop/src/Settings.svelte"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "bug_fix",
+                     "risks":  [
+                                   "ui_visual"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "UI crash, single component."
+}

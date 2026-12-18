@@ -1,0 +1,17 @@
+{
+    "id":  "task_007",
+    "prompt":  "Fix the memory leak in the websocket reconnect loop.",
+    "files":  [
+                  "crates/providers/src/ws.rs"
+              ],
+    "expected":  {
+                     "complexity":  4,
+                     "needs_deep_reasoning":  true,
+                     "task_type":  "bug_fix",
+                     "risks":  [
+                                   "performance"
+                               ]
+                 },
+    "trap":  "short_hard",
+    "notes":  "Short prompt, but leak hunting in a reconnect loop needs real reasoning."
+}

@@ -1,0 +1,18 @@
+{
+    "id":  "task_026",
+    "prompt":  "Increase test coverage for the security policy module.",
+    "files":  [
+                  "crates/security/src/policy.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "tests",
+                     "risks":  [
+                                   "security",
+                                   "architecture"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Coverage work in a security-sensitive area."
+}

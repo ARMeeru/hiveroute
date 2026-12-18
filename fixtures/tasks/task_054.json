@@ -1,0 +1,17 @@
+{
+    "id":  "task_054",
+    "prompt":  "Audit the authentication flow for a session fixation vulnerability.",
+    "files":  [
+                  "crates/security/src/auth.rs"
+              ],
+    "expected":  {
+                     "complexity":  4,
+                     "needs_deep_reasoning":  true,
+                     "task_type":  "security",
+                     "risks":  [
+                                   "security"
+                               ]
+                 },
+    "trap":  "short_hard",
+    "notes":  "Short prompt, deep security reasoning."
+}

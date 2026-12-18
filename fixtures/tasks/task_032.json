@@ -1,0 +1,17 @@
+{
+    "id":  "task_032",
+    "prompt":  "Explain the routing policy in docs/architecture.md and fix stale links.",
+    "files":  [
+                  "docs/architecture.md"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "docs",
+                     "risks":  [
+                                   "architecture"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Architecture documentation."
+}

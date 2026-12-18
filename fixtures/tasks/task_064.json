@@ -1,0 +1,17 @@
+{
+    "id":  "task_064",
+    "prompt":  "Remove the deprecated --legacy flag from the CLI.",
+    "files":  [
+                  "crates/cli/src/main.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "other",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Small cleanup."
+}

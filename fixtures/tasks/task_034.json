@@ -1,0 +1,17 @@
+{
+    "id":  "task_034",
+    "prompt":  "Add a bpy operator that applies a bevel modifier to selected meshes.",
+    "files":  [
+                  "blender_addon/operators.py"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "blender",
+                     "risks":  [
+                                   "domain_tool"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Blender add-on feature."
+}

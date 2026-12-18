@@ -1,0 +1,17 @@
+{
+    "id":  "task_001",
+    "prompt":  "Fix the panic when the config file is empty.",
+    "files":  [
+                  "crates/core/src/config.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "bug_fix",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Small crash with an obvious repro."
+}

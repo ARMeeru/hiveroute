@@ -1,0 +1,41 @@
+{
+    "id":  "task_067",
+    "prompt":  "Rename the old_name field to new_name in every test fixture across 25 files while keeping behavior identical. This is a mechanical find and replace; run the tests afterwards and fix nothing else.",
+    "files":  [
+                  "tests/a.rs",
+                  "tests/b.rs",
+                  "tests/c.rs",
+                  "tests/d.rs",
+                  "tests/e.rs",
+                  "tests/f.rs",
+                  "tests/g.rs",
+                  "tests/h.rs",
+                  "tests/i.rs",
+                  "tests/j.rs",
+                  "tests/k.rs",
+                  "tests/l.rs",
+                  "tests/m.rs",
+                  "tests/n.rs",
+                  "tests/o.rs",
+                  "tests/p.rs",
+                  "tests/q.rs",
+                  "tests/r.rs",
+                  "tests/s.rs",
+                  "tests/t.rs",
+                  "tests/u.rs",
+                  "tests/v.rs",
+                  "tests/w.rs",
+                  "tests/x.rs",
+                  "tests/y.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "tests",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  "long_mechanical",
+    "notes":  "Bulk rename in tests."
+}

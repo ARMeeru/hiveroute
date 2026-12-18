@@ -1,0 +1,17 @@
+{
+    "id":  "task_056",
+    "prompt":  "Sanitize user input before rendering the comment HTML to prevent XSS.",
+    "files":  [
+                  "crates/core/src/render.rs"
+              ],
+    "expected":  {
+                     "complexity":  4,
+                     "needs_deep_reasoning":  true,
+                     "task_type":  "security",
+                     "risks":  [
+                                   "security"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Injection defense."
+}

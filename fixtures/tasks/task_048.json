@@ -1,0 +1,17 @@
+{
+    "id":  "task_048",
+    "prompt":  "Find out why our p95 latency regressed and write up the analysis.",
+    "files":  [
+
+              ],
+    "expected":  {
+                     "complexity":  4,
+                     "needs_deep_reasoning":  true,
+                     "task_type":  "research",
+                     "risks":  [
+                                   "performance"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Performance investigation."
+}

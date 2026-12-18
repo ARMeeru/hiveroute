@@ -1,0 +1,17 @@
+{
+    "id":  "task_006",
+    "prompt":  "Fix the null pointer dereference when the JSON parser sees a missing field.",
+    "files":  [
+                  "crates/core/src/parser.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "bug_fix",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Localized defensive check."
+}

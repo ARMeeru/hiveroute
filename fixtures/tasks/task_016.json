@@ -1,0 +1,17 @@
+{
+    "id":  "task_016",
+    "prompt":  "Build a multi-step onboarding wizard with progress indicators.",
+    "files":  [
+                  "apps/desktop/src/Onboarding.svelte"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "feature",
+                     "risks":  [
+                                   "ui_visual"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Frontend feature."
+}

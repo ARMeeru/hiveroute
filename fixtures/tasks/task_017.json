@@ -1,0 +1,17 @@
+{
+    "id":  "task_017",
+    "prompt":  "Refactor the provider module by extracting HTTP handling into its own module.",
+    "files":  [
+                  "crates/providers/src/lib.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "refactor",
+                     "risks":  [
+                                   "architecture"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Structural cleanup."
+}

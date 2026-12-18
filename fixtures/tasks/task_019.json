@@ -1,0 +1,17 @@
+{
+    "id":  "task_019",
+    "prompt":  "Split the 600-line merge function into smaller focused helpers.",
+    "files":  [
+                  "crates/core/src/merge.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "refactor",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Local refactor."
+}

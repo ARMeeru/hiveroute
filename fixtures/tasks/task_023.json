@@ -1,0 +1,17 @@
+{
+    "id":  "task_023",
+    "prompt":  "Write unit tests for the routing fallback chain, including edge cases.",
+    "files":  [
+                  "crates/router/src/fallback.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "tests",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Focused test task."
+}

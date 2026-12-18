@@ -1,0 +1,17 @@
+{
+    "id":  "task_046",
+    "prompt":  "Compare three Rust HTTP clients and recommend one for the provider layer.",
+    "files":  [
+
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "research",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Small evaluation."
+}

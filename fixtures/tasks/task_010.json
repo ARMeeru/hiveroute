@@ -1,0 +1,17 @@
+{
+    "id":  "task_010",
+    "prompt":  "Implement a REST endpoint that returns the swarm task history with pagination.",
+    "files":  [
+                  "crates/core/src/server.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "feature",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "New API surface."
+}

@@ -1,0 +1,17 @@
+{
+    "id":  "task_058",
+    "prompt":  "Rotate the API token and update the keychain storage code.",
+    "files":  [
+                  "crates/security/src/secrets.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "security",
+                     "risks":  [
+                                   "security"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Operational security task."
+}

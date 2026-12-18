@@ -1,0 +1,17 @@
+{
+    "id":  "task_012",
+    "prompt":  "Add CSV export for the report table.",
+    "files":  [
+                  "crates/core/src/report.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "feature",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Straightforward serialization feature."
+}

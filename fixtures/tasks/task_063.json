@@ -1,0 +1,17 @@
+{
+    "id":  "task_063",
+    "prompt":  "Set up a GitHub Actions workflow that runs clippy and tests on every push.",
+    "files":  [
+                  ".github/workflows/ci.yml"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "feature",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "CI configuration feature."
+}

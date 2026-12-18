@@ -1,0 +1,17 @@
+{
+    "id":  "task_055",
+    "prompt":  "Fix the SQL injection in the search endpoint.",
+    "files":  [
+                  "crates/core/src/search.rs"
+              ],
+    "expected":  {
+                     "complexity":  4,
+                     "needs_deep_reasoning":  true,
+                     "task_type":  "security",
+                     "risks":  [
+                                   "security"
+                               ]
+                 },
+    "trap":  "short_hard",
+    "notes":  "Short prompt, security-critical fix."
+}

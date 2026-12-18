@@ -1,0 +1,17 @@
+{
+    "id":  "task_024",
+    "prompt":  "Add integration tests for the SQLite connection pool.",
+    "files":  [
+                  "crates/core/tests/pool.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "tests",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Test coverage for a small subsystem."
+}

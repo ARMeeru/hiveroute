@@ -1,0 +1,18 @@
+{
+    "id":  "task_038",
+    "prompt":  "Optimize the bpy mesh decimation script to handle 2 million vertices.",
+    "files":  [
+                  "blender_addon/decimate.py"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "blender",
+                     "risks":  [
+                                   "domain_tool",
+                                   "performance"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Performance work in Blender tooling."
+}

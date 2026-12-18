@@ -1,0 +1,17 @@
+{
+    "id":  "task_051",
+    "prompt":  "Generate the G-code for the revised toolpath and check for collisions.",
+    "files":  [
+                  "cam/part.gcode"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "mechanical",
+                     "risks":  [
+                                   "domain_tool"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "CAM work."
+}

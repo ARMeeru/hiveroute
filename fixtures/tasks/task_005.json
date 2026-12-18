@@ -1,0 +1,17 @@
+{
+    "id":  "task_005",
+    "prompt":  "Fix the off-by-one error in pagination that skips the last page.",
+    "files":  [
+                  "crates/core/src/pagination.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "bug_fix",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Classic small logic bug."
+}

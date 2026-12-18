@@ -1,0 +1,17 @@
+{
+    "id":  "task_057",
+    "prompt":  "Review the sandbox escape policy and add tests for path traversal.",
+    "files":  [
+                  "crates/security/src/sandbox.rs"
+              ],
+    "expected":  {
+                     "complexity":  4,
+                     "needs_deep_reasoning":  true,
+                     "task_type":  "security",
+                     "risks":  [
+                                   "security"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Security review plus tests."
+}

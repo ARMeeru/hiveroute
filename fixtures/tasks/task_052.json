@@ -1,0 +1,17 @@
+{
+    "id":  "task_052",
+    "prompt":  "Tolerance stack-up analysis for the gearbox assembly.",
+    "files":  [
+                  "cad/gearbox.step"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "mechanical",
+                     "risks":  [
+                                   "domain_tool"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Mechanical analysis."
+}

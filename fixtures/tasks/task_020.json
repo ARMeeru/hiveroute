@@ -1,0 +1,17 @@
+{
+    "id":  "task_020",
+    "prompt":  "Simplify the state machine in the scheduler and remove duplicated transitions.",
+    "files":  [
+                  "crates/core/src/scheduler.rs"
+              ],
+    "expected":  {
+                     "complexity":  4,
+                     "needs_deep_reasoning":  true,
+                     "task_type":  "refactor",
+                     "risks":  [
+                                   "architecture"
+                               ]
+                 },
+    "trap":  "short_hard",
+    "notes":  "Short prompt, but state-machine simplification is subtle."
+}

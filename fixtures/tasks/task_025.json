@@ -1,0 +1,17 @@
+{
+    "id":  "task_025",
+    "prompt":  "Add a regression test for the empty-config panic.",
+    "files":  [
+                  "crates/core/src/config.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "tests",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Focused regression test."
+}

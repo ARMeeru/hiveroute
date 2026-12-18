@@ -1,0 +1,19 @@
+{
+    "id":  "task_043",
+    "prompt":  "Migrate the Photoshop panel from JSX to UXP.",
+    "files":  [
+                  "photoshop/panel/index.jsx"
+              ],
+    "expected":  {
+                     "complexity":  4,
+                     "needs_deep_reasoning":  true,
+                     "task_type":  "photoshop",
+                     "risks":  [
+                                   "domain_tool",
+                                   "architecture",
+                                   "ui_visual"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Platform migration with real risk."
+}

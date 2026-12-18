@@ -1,0 +1,17 @@
+{
+    "id":  "task_045",
+    "prompt":  "Investigate whether SQLite WAL mode improves write throughput for our workload.",
+    "files":  [
+
+              ],
+    "expected":  {
+                     "complexity":  4,
+                     "needs_deep_reasoning":  true,
+                     "task_type":  "research",
+                     "risks":  [
+                                   "performance"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Measurement-heavy investigation."
+}

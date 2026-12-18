@@ -1,0 +1,17 @@
+{
+    "id":  "task_047",
+    "prompt":  "Survey accessibility testing tools for the desktop UI.",
+    "files":  [
+
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "research",
+                     "risks":  [
+                                   "ui_visual"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Research in a UI area."
+}

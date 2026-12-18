@@ -1,0 +1,17 @@
+{
+    "id":  "task_011",
+    "prompt":  "Add a dark mode toggle to the settings page.",
+    "files":  [
+                  "apps/desktop/src/settings/Theme.svelte"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "feature",
+                     "risks":  [
+                                   "ui_visual"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "UI-only feature."
+}

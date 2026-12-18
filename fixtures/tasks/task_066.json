@@ -1,0 +1,46 @@
+{
+    "id":  "task_066",
+    "prompt":  "Fix typos in comments across 30 documentation files. This is a bulk mechanical edit: only spelling changes, no behavior change, and no code should be touched.",
+    "files":  [
+                  "docs/a.md",
+                  "docs/b.md",
+                  "docs/c.md",
+                  "docs/d.md",
+                  "docs/e.md",
+                  "docs/f.md",
+                  "docs/g.md",
+                  "docs/h.md",
+                  "docs/i.md",
+                  "docs/j.md",
+                  "docs/k.md",
+                  "docs/l.md",
+                  "docs/m.md",
+                  "docs/n.md",
+                  "docs/o.md",
+                  "docs/p.md",
+                  "docs/q.md",
+                  "docs/r.md",
+                  "docs/s.md",
+                  "docs/t.md",
+                  "docs/u.md",
+                  "docs/v.md",
+                  "docs/w.md",
+                  "docs/x.md",
+                  "docs/y.md",
+                  "docs/z.md",
+                  "docs/aa.md",
+                  "docs/ab.md",
+                  "docs/ac.md",
+                  "docs/ad.md"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "docs",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  "long_mechanical",
+    "notes":  "Bulk typo pass over docs."
+}

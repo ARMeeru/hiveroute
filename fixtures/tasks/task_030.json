@@ -1,0 +1,17 @@
+{
+    "id":  "task_030",
+    "prompt":  "Write a changelog entry for the 0.2.0 release.",
+    "files":  [
+                  "CHANGELOG.md"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "docs",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Release notes."
+}

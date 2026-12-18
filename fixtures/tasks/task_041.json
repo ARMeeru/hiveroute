@@ -1,0 +1,17 @@
+{
+    "id":  "task_041",
+    "prompt":  "Update the PSD layer naming convention in the batch script.",
+    "files":  [
+                  "scripts/batch.jsx"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "photoshop",
+                     "risks":  [
+                                   "domain_tool"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Script maintenance."
+}

@@ -1,0 +1,17 @@
+{
+    "id":  "task_004",
+    "prompt":  "Investigate the flaky test in the queue worker and fix the underlying bug.",
+    "files":  [
+                  "crates/core/src/queue.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "bug_fix",
+                     "risks":  [
+                                   "architecture"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Flaky test usually hides a real race, but the prompt is short and scoped."
+}

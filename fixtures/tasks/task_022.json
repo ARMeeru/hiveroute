@@ -1,0 +1,17 @@
+{
+    "id":  "task_022",
+    "prompt":  "Extract the repeated table markup into a reusable Svelte component.",
+    "files":  [
+                  "apps/desktop/src/Table.svelte"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "refactor",
+                     "risks":  [
+                                   "ui_visual"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Frontend deduplication."
+}

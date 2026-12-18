@@ -1,0 +1,17 @@
+{
+    "id":  "task_014",
+    "prompt":  "Add a plugin system that loads extensions from a directory at startup.",
+    "files":  [
+                  "crates/core/src/plugins.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "feature",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "New subsystem, but the prompt is short and scoped."
+}

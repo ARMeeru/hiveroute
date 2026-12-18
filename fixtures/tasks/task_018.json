@@ -1,0 +1,28 @@
+{
+    "id":  "task_018",
+    "prompt":  "Rename ConfigLoader to SettingsLoader across all files and update every call site. This is a pure mechanical rename: keep behavior identical, run the formatter afterwards, and do not change any logic.",
+    "files":  [
+                  "crates/core/src/config.rs",
+                  "crates/core/src/lib.rs",
+                  "crates/cli/src/main.rs",
+                  "crates/cli/src/commands/run.rs",
+                  "crates/cli/src/commands/status.rs",
+                  "crates/providers/src/lib.rs",
+                  "crates/providers/src/http.rs",
+                  "crates/router/src/lib.rs",
+                  "crates/router/src/policy.rs",
+                  "crates/security/src/lib.rs",
+                  "crates/security/src/policy.rs",
+                  "crates/classifier/src/lib.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "refactor",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  "long_mechanical",
+    "notes":  "Long prompt and many files, but it is a rename with no behavior change."
+}

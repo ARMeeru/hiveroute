@@ -1,0 +1,17 @@
+{
+    "id":  "task_009",
+    "prompt":  "Add a --json flag to the status command and document it.",
+    "files":  [
+                  "crates/cli/src/commands/status.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "feature",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Small CLI feature."
+}

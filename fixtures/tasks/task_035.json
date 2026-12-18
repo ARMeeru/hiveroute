@@ -1,0 +1,17 @@
+{
+    "id":  "task_035",
+    "prompt":  "Fix the Blender add-on export when the scene has no armature.",
+    "files":  [
+                  "blender_addon/export.py"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "blender",
+                     "risks":  [
+                                   "domain_tool"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Blender bug."
+}

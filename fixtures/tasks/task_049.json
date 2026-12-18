@@ -1,0 +1,17 @@
+{
+    "id":  "task_049",
+    "prompt":  "Update the mounting bracket drawing to use a 3.2 mm clearance hole.",
+    "files":  [
+                  "cad/bracket.step"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "mechanical",
+                     "risks":  [
+                                   "domain_tool"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Small CAD edit."
+}

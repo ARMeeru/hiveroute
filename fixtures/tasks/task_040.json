@@ -1,0 +1,18 @@
+{
+    "id":  "task_040",
+    "prompt":  "Fix the UXP dialog layout in the export plugin.",
+    "files":  [
+                  "photoshop/export/index.jsx"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "photoshop",
+                     "risks":  [
+                                   "domain_tool",
+                                   "ui_visual"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Photoshop UI bug."
+}

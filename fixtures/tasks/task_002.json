@@ -1,0 +1,17 @@
+{
+    "id":  "task_002",
+    "prompt":  "The CLI crashes with a stack trace when given an unknown flag; reproduce it and fix it.",
+    "files":  [
+                  "crates/cli/src/main.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "bug_fix",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "One-file CLI fix."
+}

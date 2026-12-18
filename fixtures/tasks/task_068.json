@@ -1,0 +1,31 @@
+{
+    "id":  "task_068",
+    "prompt":  "Remove the unused imports flagged by the linter in 15 modules, then run cargo fmt. This is a mechanical cleanup with no logic changes.",
+    "files":  [
+                  "src/a.rs",
+                  "src/b.rs",
+                  "src/c.rs",
+                  "src/d.rs",
+                  "src/e.rs",
+                  "src/f.rs",
+                  "src/g.rs",
+                  "src/h.rs",
+                  "src/i.rs",
+                  "src/j.rs",
+                  "src/k.rs",
+                  "src/l.rs",
+                  "src/m.rs",
+                  "src/n.rs",
+                  "src/o.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "refactor",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  "long_mechanical",
+    "notes":  "Mechanical lint cleanup."
+}

@@ -1,0 +1,24 @@
+{
+    "id":  "task_021",
+    "prompt":  "Refactor error handling to use thiserror instead of manual Display impls across 8 files.",
+    "files":  [
+                  "a.rs",
+                  "b.rs",
+                  "c.rs",
+                  "d.rs",
+                  "e.rs",
+                  "f.rs",
+                  "g.rs",
+                  "h.rs"
+              ],
+    "expected":  {
+                     "complexity":  3,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "refactor",
+                     "risks":  [
+                                   "architecture"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Multi-file but mechanical-ish refactor."
+}

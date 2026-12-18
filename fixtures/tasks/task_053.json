@@ -1,0 +1,17 @@
+{
+    "id":  "task_053",
+    "prompt":  "Convert the STL mesh to a STEP file and repair non-manifold edges.",
+    "files":  [
+                  "models/part.stl"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "mechanical",
+                     "risks":  [
+                                   "domain_tool"
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Model conversion."
+}

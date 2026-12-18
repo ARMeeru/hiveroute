@@ -1,0 +1,17 @@
+{
+    "id":  "task_059",
+    "prompt":  "Summarize the meeting notes into action items.",
+    "files":  [
+
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "other",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Non-coding task."
+}

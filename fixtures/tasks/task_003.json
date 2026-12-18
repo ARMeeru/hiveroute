@@ -1,0 +1,17 @@
+{
+    "id":  "task_003",
+    "prompt":  "Fix the regression in CSV parsing where quoted commas split fields incorrectly.",
+    "files":  [
+                  "crates/core/src/csv.rs"
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "bug_fix",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Localized parser bug."
+}

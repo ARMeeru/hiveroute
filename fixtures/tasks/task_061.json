@@ -1,0 +1,17 @@
+{
+    "id":  "task_061",
+    "prompt":  "Write a short story about a robot that learns to garden.",
+    "files":  [
+
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "other",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Creative writing."
+}

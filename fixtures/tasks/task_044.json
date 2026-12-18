@@ -1,0 +1,17 @@
+{
+    "id":  "task_044",
+    "prompt":  "Research how other orchestrators schedule parallel agents and summarize the trade-offs.",
+    "files":  [
+
+              ],
+    "expected":  {
+                     "complexity":  2,
+                     "needs_deep_reasoning":  false,
+                     "task_type":  "research",
+                     "risks":  [
+
+                               ]
+                 },
+    "trap":  null,
+    "notes":  "Open-ended research."
+}

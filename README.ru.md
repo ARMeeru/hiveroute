@@ -48,11 +48,24 @@ cargo build --release -p hive-cli
 .\target\release\hive.exe swarm plan "Добавить экспорт CSV с тестами"
 .\target\release\hive.exe swarm run --provider fake --ci "Добавить экспорт CSV с тестами"
 
+# живой монитор лимитов (обновление каждые 30 секунд, полосы и обратный отсчёт)
+.\target\release\hive.exe limits --watch --interval 30
+
 # другие интерфейсы
 .\target\release\hive.exe tui
 .\target\release\hive.exe stats
 .\target\release\hive.exe explain <turn-id>
 ```
+
+Для людей CLI выглядит как полноценный терминальный интерфейс: скруглённые панели, цветные
+бейджи статусов (256 цветов), полосы прогресса, спиннеры во время запросов к провайдерам и
+обратный отсчёт до сброса лимитов. `hive limits` показывает здоровье каждого окна относительно
+reserve/critical порогов, а `hive limits --watch --interval 30` обновляет экран и показывает
+дельту (▲/▼) с прошлого замера. `hive stats`, `hive eval`, `hive swarm plan/run`, `hive doctor`
+и `hive providers` оформлены в том же стиле. `NO_COLOR=1` или `HIVE_PLAIN=1` переключают вывод
+в чистый ASCII (автоматически при перенаправлении в pipe/CI); `--json` не меняется.
+`hive tui` — живой ratatui-дашборд с анимацией, прогресс-барами задач, шкалами лимитов и
+вкладками агенты/лимиты/approvals/статистика.
 
 Выбор провайдера:
 

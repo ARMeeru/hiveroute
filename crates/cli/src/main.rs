@@ -1,6 +1,8 @@
 //! `hive` — HiveRoute command line interface and TUI.
 
+mod present;
 mod tui;
+mod ui;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use clap_complete::{generate, Shell as CompletionShell};
@@ -167,6 +169,11 @@ enum Command {
     Limits {
         #[arg(long, default_value = "codex")]
         provider: String,
+        #[arg(long, conflicts_with = "json")]
+        watch: bool,
+        /// Refresh interval in seconds for --watch
+        #[arg(long, default_value_t = 30)]
+        interval: u64,
         #[arg(long)]
         json: bool,
     },
@@ -362,6 +369,7 @@ struct HumanApprovalHandler;
 
 impl ApprovalHandler for HumanApprovalHandler {
     fn decide(&mut self, prompt: &ApprovalPrompt) -> hive_providers::ApprovalDecision {
+        ui::pause_animation();
         eprintln!();
         eprintln!(
             "Approval requested: kind={} risk={:?} policy={:?}",
@@ -382,14 +390,17 @@ impl ApprovalHandler for HumanApprovalHandler {
         eprint!("Allow? [y]es / [N]o / [s]ession: ");
         let _ = io::stderr().flush();
         let mut line = String::new();
-        if io::stdin().read_line(&mut line).is_err() {
-            return hive_providers::ApprovalDecision::Deny;
-        }
-        match line.trim().to_ascii_lowercase().as_str() {
-            "y" | "yes" => hive_providers::ApprovalDecision::Allow,
-            "s" | "session" => hive_providers::ApprovalDecision::AllowForSession,
-            _ => hive_providers::ApprovalDecision::Deny,
-        }
+        let decision = if io::stdin().read_line(&mut line).is_err() {
+            hive_providers::ApprovalDecision::Deny
+        } else {
+            match line.trim().to_ascii_lowercase().as_str() {
+                "y" | "yes" => hive_providers::ApprovalDecision::Allow,
+                "s" | "session" => hive_providers::ApprovalDecision::AllowForSession,
+                _ => hive_providers::ApprovalDecision::Deny,
+            }
+        };
+        ui::resume_animation();
+        decision
     }
 }
 
@@ -697,71 +708,7 @@ fn build_registry(
 }
 
 fn print_run_report(report: &RunReport) {
-    for (i, tr) in report.turns.iter().enumerate() {
-        if i > 0 {
-            println!("---");
-        }
-        println!(
-            "turn {}: {} / {}  effort={}  tier={}  status={}",
-            tr.turn.id,
-            tr.turn.provider,
-            tr.turn.model,
-            tr.turn.effort,
-            tr.turn.tier,
-            tr.turn.status
-        );
-        if let Some(d) = &tr.decision {
-            println!(
-                "  routing: {:.0}% confidence, est {:.2}% (range {:.2}–{:.2}%) — {}",
-                d.confidence * 100.0,
-                d.est_cost.expected_pct,
-                d.est_cost.low_pct,
-                d.est_cost.high_pct,
-                d.reason
-            );
-            if !d.alternatives.is_empty() {
-                let alt: Vec<String> = d
-                    .alternatives
-                    .iter()
-                    .map(|a| format!("{}/{} {} ({:.1})", a.provider, a.model, a.tier, a.score))
-                    .collect();
-                println!("  alternatives: {}", alt.join(", "));
-            }
-        }
-        if !tr.response.trim().is_empty() {
-            println!("  response: {}", tr.response.trim());
-        }
-        if let Some(vs) = &tr.verification {
-            for v in vs {
-                println!("  verify [{}] {} — {}", v.status, v.name, v.summary);
-            }
-        }
-    }
-    if !report.approvals.is_empty() {
-        println!("approvals:");
-        for a in &report.approvals {
-            println!(
-                "  - {} [{} risk={}]: {}",
-                a.kind, a.decision, a.risk, a.summary
-            );
-        }
-    }
-    if let Some(sw) = &report.switched_to {
-        println!(
-            "switched to {} — {}",
-            sw,
-            report.switch_reason.clone().unwrap_or_default()
-        );
-    }
-    if report.ok {
-        println!("result: done");
-    } else {
-        println!(
-            "result: {} — {}",
-            report.status,
-            report.error.clone().unwrap_or_default()
-        );
-    }
+    present::run_report(report);
 }
 
 fn run_exit_code(report: &RunReport) -> i32 {
@@ -791,7 +738,7 @@ fn cmd_run(args: RunArgs) -> CliResult<i32> {
         None => None,
     };
     let goal = args.prompt.join(" ");
-    let mut opts = RunOptions::new(&root, goal);
+    let mut opts = RunOptions::new(&root, goal.clone());
     opts.provider = pin_provider;
     opts.model = args.model.clone();
     opts.effort = args.effort.clone();
@@ -807,11 +754,39 @@ fn cmd_run(args: RunArgs) -> CliResult<i32> {
         opts.seed = seed;
     }
     opts.verify = !args.no_verify;
+    if !args.json {
+        ui::print_header(
+            "Task run",
+            &format!(
+                "provider {} · routing mode {:?} · project {}",
+                args.provider,
+                mode.unwrap_or(config.router.mode),
+                root.display()
+            ),
+        );
+        println!("  {} {}", ui::muted("goal:"), ui::bold(ui::white(&goal)));
+        if let Some(m) = &args.model {
+            println!("  {} {}", ui::muted("pinned model:"), ui::accent(m));
+        }
+        if let Some(e) = &args.effort {
+            println!("  {} {}", ui::muted("pinned effort:"), ui::accent(e));
+        }
+        println!();
+    }
+    let spinner = if args.json {
+        None
+    } else {
+        Some(ui::Spinner::start(format!(
+            "Routing and executing via {} ...",
+            args.provider
+        )))
+    };
     let report = if args.ci {
         run_task(&store, &config, &reg, &opts, &mut DenyAllApprovals)?
     } else {
         run_task(&store, &config, &reg, &opts, &mut HumanApprovalHandler)?
     };
+    drop(spinner);
     if args.json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
@@ -830,6 +805,11 @@ fn cmd_doctor(json_out: bool) -> CliResult<i32> {
     let mut checks: Vec<Value> = Vec::new();
     let mut failures = 0usize;
     let mut warnings = 0usize;
+    let spinner = if json_out {
+        None
+    } else {
+        Some(ui::Spinner::start("Running environment diagnostics ..."))
+    };
 
     checks.push(check(
         "config",
@@ -1003,6 +983,7 @@ fn cmd_doctor(json_out: bool) -> CliResult<i32> {
     } else {
         "ok"
     };
+    drop(spinner);
     if json_out {
         let report = json!({
             "hiveVersion": env!("CARGO_PKG_VERSION"),
@@ -1016,29 +997,25 @@ fn cmd_doctor(json_out: bool) -> CliResult<i32> {
         });
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
-        println!(
-            "HiveRoute doctor — v{} (protocol v{})",
-            env!("CARGO_PKG_VERSION"),
-            hive_protocol::PROTOCOL_VERSION
+        ui::print_header(
+            "Doctor",
+            &format!(
+                "v{} · protocol v{} · profile {} · network {} · mode {:?}",
+                env!("CARGO_PKG_VERSION"),
+                hive_protocol::PROTOCOL_VERSION,
+                config.security.profile,
+                config.security.network_policy,
+                config.router.mode
+            ),
         );
-        println!("data dir: {}", config.data_dir().display());
-        println!("database: {}", config.db_path().display());
-        for c in &checks {
-            let st = c["status"].as_str().unwrap_or("?");
-            let icon = match st {
-                "ok" => "OK  ",
-                "warn" => "WARN",
-                _ => "FAIL",
-            };
-            println!(
-                "[{icon}] {:<24} {}",
-                c["name"].as_str().unwrap_or(""),
-                c["detail"].as_str().unwrap_or("")
-            );
-        }
-        if warnings > 0 || failures > 0 {
-            println!("\nNext steps: see warnings above; `hive run --provider fake \"...\"` works offline without Codex.");
-        }
+        present::doctor_report(
+            &checks,
+            status,
+            failures,
+            warnings,
+            &config.data_dir().to_string_lossy(),
+            &config.db_path().to_string_lossy(),
+        );
     }
     Ok(if ok { EXIT_OK } else { EXIT_ENV })
 }
@@ -1138,27 +1115,17 @@ fn cmd_providers(json_out: bool) -> CliResult<i32> {
     if json_out {
         println!("{}", serde_json::to_string_pretty(&list)?);
     } else {
-        for item in &list {
-            let id = item["id"].as_str().unwrap_or("?");
-            let kind = item["kind"].as_str().unwrap_or("?");
-            let installed = item["installed"].as_bool().unwrap_or(false);
-            let version = item["version"].as_str().unwrap_or("");
-            let path = item["path"].as_str().unwrap_or("");
-            println!(
-                "{:<28} {:<18} {} {:<18} {}",
-                id,
-                kind,
-                if installed { "yes" } else { "no " },
-                version,
-                path
-            );
-        }
+        ui::print_header(
+            "Providers",
+            "runtime availability · model catalogs are read from each provider at runtime",
+        );
+        present::providers_report(&list);
     }
     Ok(EXIT_OK)
 }
 
-fn cmd_limits(provider: &str, json_out: bool) -> CliResult<i32> {
-    let usage = match provider {
+fn query_limits(provider: &str) -> CliResult<hive_providers::UsageSnapshot> {
+    Ok(match provider {
         "fake" => {
             let mut p = FakeProvider::new("fake");
             p.usage()?
@@ -1185,39 +1152,42 @@ fn cmd_limits(provider: &str, json_out: bool) -> CliResult<i32> {
                 "Unsupported provider for limits: {other}"
             )))
         }
-    };
+    })
+}
+
+fn cmd_limits(provider: &str, json_out: bool, watch: bool, interval: u64) -> CliResult<i32> {
+    let config = load_config_for(None)?;
+    let reserve = config.router.reserve_pct;
+    let critical = config.router.critical_limit_pct;
     if json_out {
+        let usage = query_limits(provider)?;
         println!("{}", serde_json::to_string_pretty(&usage)?);
-    } else if !usage.available {
-        println!(
-            "Limits unavailable: {}",
-            usage
-                .note
-                .clone()
-                .unwrap_or_else(|| "provider does not expose limits".into())
-        );
-    } else if usage.limits.is_empty() {
-        println!("Limits available, but the provider reported no windows (this is normal, not exhaustion).");
-    } else {
-        let mut limits = usage.limits.clone();
-        limits.sort_by_key(|a| a.window_mins);
-        for w in &limits {
-            let label = match w.window_mins {
-                Some(300) => "5-hour window (300 min)".to_string(),
-                Some(10_080) => "weekly window (10080 min)".to_string(),
-                Some(m) => format!("window {m} min"),
-                None => "window (duration unknown)".to_string(),
-            };
-            let reset = w
-                .resets_at_unix
-                .and_then(|ts| chrono::DateTime::from_timestamp(ts, 0))
-                .map(|dt| dt.to_rfc3339())
-                .unwrap_or_else(|| "unknown".into());
-            println!(
-                "{label}: used {:.1}% / remaining {:.1}% / resets {reset}",
-                w.used_pct, w.remaining_pct
-            );
+        return Ok(EXIT_OK);
+    }
+    let mut previous: Option<hive_providers::UsageSnapshot> = None;
+    loop {
+        let spinner = Some(ui::Spinner::start(format!(
+            "Reading {provider} rate-limit windows ..."
+        )));
+        let usage = query_limits(provider)?;
+        drop(spinner);
+        if watch {
+            ui::clear_screen();
         }
+        present::limits_report(&usage, provider, reserve, critical, previous.as_ref());
+        if !watch {
+            break;
+        }
+        previous = Some(usage);
+        println!();
+        println!(
+            "  {}",
+            ui::muted(format!(
+                "auto-refresh every {}s · Ctrl+C to exit",
+                interval.max(1)
+            ))
+        );
+        ui::countdown(interval.max(1), "next refresh");
     }
     Ok(EXIT_OK)
 }
@@ -1234,40 +1204,11 @@ fn cmd_stats(json_out: bool, csv: bool) -> CliResult<i32> {
     if json_out {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
-        println!("Model statistics (turns by model × tier × task type)");
-        if report.model_stats.is_empty() {
-            println!("  (no turns recorded yet)");
-        } else {
-            println!(
-                "{:<10} {:<16} {:<7} {:<10} {:>5} {:>8} {:>10} {:>10}",
-                "provider",
-                "model",
-                "tier",
-                "task_type",
-                "turns",
-                "success",
-                "avg_cost%",
-                "total_cost%"
-            );
-            for s in &report.model_stats {
-                println!(
-                    "{:<10} {:<16} {:<7} {:<10} {:>5} {:>7.0}% {:>10.2} {:>10.2}",
-                    s.provider,
-                    s.model,
-                    s.tier,
-                    s.task_type,
-                    s.turns,
-                    s.success_rate * 100.0,
-                    s.avg_cost_pct,
-                    s.total_cost_pct
-                );
-            }
-        }
-        let sv = &report.savings;
-        println!();
-        println!("Savings vs always-high: saved {:.2}% across {} of {} turns with cost data ({} measured, {} estimated; coverage {:.0}%)",
-            sv.saved_pct, sv.turns_with_cost_data, sv.total_turns, sv.measured_turns, sv.estimated_turns, sv.coverage_ratio * 100.0);
-        println!("Methodology: {}", sv.methodology);
+        ui::print_header(
+            "Statistics",
+            "turns by model × tier × task type · savings vs always-high",
+        );
+        present::stats_report(&report);
     }
     Ok(EXIT_OK)
 }
@@ -1294,40 +1235,7 @@ fn cmd_eval(json_out: bool) -> CliResult<i32> {
         });
         println!("{}", serde_json::to_string_pretty(&value)?);
     } else {
-        println!(
-            "Rule classifier eval on {} labeled tasks ({} traps)",
-            report.total, report.trap_total
-        );
-        println!(
-            "  complexity exact:     {:.1}%",
-            report.complexity_exact * 100.0
-        );
-        println!(
-            "  complexity within 1:  {:.1}%",
-            report.complexity_within_one * 100.0
-        );
-        println!(
-            "  deep-reasoning acc.:  {:.1}%",
-            report.deep_accuracy * 100.0
-        );
-        println!(
-            "  task type accuracy:   {:.1}%",
-            report.task_type_accuracy * 100.0
-        );
-        println!(
-            "  traps passed:         {}/{}",
-            report.trap_passed, report.trap_total
-        );
-        println!(
-            "  thresholds:           {}",
-            if passed { "PASS" } else { "FAIL" }
-        );
-        for f in report.failures.iter().take(12) {
-            println!(
-                "  miss {} [{}]: expected {} got {}",
-                f.id, f.field, f.expected, f.actual
-            );
-        }
+        present::eval_report(&report, passed);
     }
     Ok(if passed { EXIT_OK } else { EXIT_FAILED })
 }
@@ -1655,65 +1563,7 @@ fn cmd_attach(file: &Path, dir: Option<&PathBuf>, json_out: bool) -> CliResult<i
 }
 
 fn print_swarm_report(report: &SwarmReport) {
-    println!("swarm {} — {}", report.run_id, report.status);
-    println!("goal: {}", report.goal);
-    if let Some(recipe) = &report.recipe {
-        println!("recipe: {recipe}");
-    }
-    println!(
-        "estimated cost: {:.2}–{:.2}% of weekly limits; critical path: {}",
-        report.est_low_pct,
-        report.est_high_pct,
-        report.critical_path.join(" → ")
-    );
-    println!(
-        "integration branch: {}",
-        report
-            .integration_branch
-            .clone()
-            .unwrap_or_else(|| "(non-git temp copies)".into())
-    );
-    for t in &report.tasks {
-        println!(
-            "  [{:<9}] {:<16} {:<10} {:<28} {}{}",
-            t.status,
-            t.task_id,
-            t.role,
-            format!(
-                "{} / {}",
-                t.provider.clone().unwrap_or_else(|| "-".into()),
-                t.model.clone().unwrap_or_else(|| "-".into())
-            ),
-            t.summary
-                .clone()
-                .map(|s| s.chars().take(70).collect::<String>())
-                .unwrap_or_default(),
-            t.error
-                .clone()
-                .map(|e| format!(" error={e}"))
-                .unwrap_or_default()
-        );
-    }
-    if !report.merges.is_empty() {
-        println!("merges:");
-        for m in &report.merges {
-            println!(
-                "  - {} {} attempt={} {}{}",
-                m.task_id,
-                m.branch,
-                m.attempt,
-                format!("{:?}", m.status).to_lowercase(),
-                m.error
-                    .clone()
-                    .map(|e| format!(" ({e})"))
-                    .unwrap_or_default()
-            );
-        }
-    }
-    println!("blackboard facts: {}", report.blackboard.len());
-    if let Some(err) = &report.error {
-        println!("error: {err}");
-    }
+    present::swarm_report(report);
 }
 
 fn cmd_swarm_plan(goal: &str, recipe: Option<&str>, json_out: bool) -> CliResult<i32> {
@@ -1729,29 +1579,7 @@ fn cmd_swarm_plan(goal: &str, recipe: Option<&str>, json_out: bool) -> CliResult
             }))?
         );
     } else {
-        println!(
-            "Swarm plan ({} tasks, recipe={})",
-            dag.tasks().len(),
-            recipe.unwrap_or("generic")
-        );
-        println!(
-            "estimated weekly-limit cost: {:.2}–{:.2}%",
-            est.total_low_pct, est.total_high_pct
-        );
-        println!("critical path: {}", est.critical_path.join(" → "));
-        for t in &est.tasks {
-            println!(
-                "  {:<12} {:<10} tier={:<6} {:.2}–{:.2}% deps=[{}] claims=[{}]  {}",
-                t.id,
-                t.role.as_str(),
-                t.tier,
-                t.est_low_pct,
-                t.est_high_pct,
-                t.deps.join(","),
-                t.claimed_files.join(","),
-                t.title
-            );
-        }
+        present::swarm_plan_report(&est, goal, recipe, dag.tasks().len());
     }
     Ok(EXIT_OK)
 }
@@ -1787,7 +1615,15 @@ fn cmd_swarm_run(
     opts.verify_tasks = !no_verify;
     opts.verify_merges = !no_verify_merges;
     opts.run_id = run_id;
+    let spinner = if json_out {
+        None
+    } else {
+        Some(ui::Spinner::start(
+            "Scheduling swarm workers and merging results ...",
+        ))
+    };
     let report = run_swarm(&store, &config, &reg, &opts, handler).map_err(CliError::from)?;
+    drop(spinner);
     if json_out {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
@@ -2029,7 +1865,12 @@ fn real_main(cli: Cli) -> CliResult<i32> {
         Command::Run(args) => cmd_run(args),
         Command::Doctor { json } => cmd_doctor(json),
         Command::Providers { json } => cmd_providers(json),
-        Command::Limits { provider, json } => cmd_limits(&provider, json),
+        Command::Limits {
+            provider,
+            watch,
+            interval,
+            json,
+        } => cmd_limits(&provider, json, watch, interval),
         Command::Stats { json, csv } => cmd_stats(json, csv),
         Command::Eval { json } => cmd_eval(json),
         Command::Explain { turn_id, json } => cmd_explain(&turn_id, json),

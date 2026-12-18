@@ -47,10 +47,16 @@ cargo build --release -p hive-cli
 ./target/release/hive run --provider opencode --model <runtime-id> "Fix the failing test"
 ./target/release/hive run --provider auto "Refactor the parser module"
 
+# live limits dashboard (auto-refresh, coloured bars, reset countdown)
+./target/release/hive limits --watch --interval 30
+
 # swarm DAG planning and execution
 ./target/release/hive swarm plan "Add CSV export with tests"
 ./target/release/hive swarm recipes
 ./target/release/hive swarm run --provider fake --ci "Add CSV export with tests"
+
+# interactive dashboard
+./target/release/hive tui
 
 # other surfaces
 ./target/release/hive tui
@@ -60,6 +66,17 @@ cargo build --release -p hive-cli
 ```
 
 On Windows use `.\target\release\hive.exe`.
+
+### CLI experience
+
+Human-facing output adapts to the terminal: rounded panels, 256-colour status badges, bar
+charts, braille spinners while providers are queried or tasks run, and reset countdowns.
+`hive limits` renders per-window health against the reserve/critical thresholds, and
+`hive limits --watch --interval 30` keeps refreshing with deltas (▲/▼) since the last snapshot.
+`hive stats`, `hive eval`, `hive swarm plan/run`, `hive doctor` and `hive providers` use the
+same visual language. `NO_COLOR=1` or `HIVE_PLAIN=1` switches to clean ASCII (automatic when
+piped/in CI); `--json` output is unchanged for scripts. `hive tui` is a live ratatui dashboard
+with animated status, task progress bars, limit gauges and tabs for agents/limits/approvals/stats.
 
 Provider selection:
 

@@ -4,6 +4,17 @@ All notable changes to HiveRoute are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions use
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **CLI/TUI redesign**: human-facing CLI output now uses rounded panels, 256-colour status
+  badges, progress bars, braille spinners during provider calls, reset countdowns and health
+  indicators for limit windows. `hive limits --watch [--interval N]` refreshes live with deltas
+  since the previous snapshot; `NO_COLOR`/`HIVE_PLAIN` disable colour/animations (automatic when
+  piped or in CI) while `--json` output is unchanged. `hive tui` has a refreshed layout with
+  animated status, task progress bars, limit gauges with thresholds, and `1-4`/`h`/`l` keys.
+
 ## [0.1.0] - 2026-12-18
 
 First public release. Local-first swarm orchestrator with explainable, limit-aware routing.

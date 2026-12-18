@@ -1,0 +1,1638 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="HiveRoute v0.1.0 clickable UX mockups: swarm board, routing, approvals, settings, statistics and diagnostics." />
+  <title>HiveRoute v0.1.0 · UX mockups</title>
+  <link rel="stylesheet" href="tokens.css" />
+</head>
+<body data-screen="workspace">
+
+  <!-- ============================ icon sprite ============================ -->
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-hex" viewBox="0 0 24 24">
+      <path d="M12 2.5 20.2 7v10L12 21.5 3.8 17V7L12 2.5Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M8 15.5 12 8l4 7.5M9.6 13h4.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-chevrons-left" viewBox="0 0 24 24"><path d="m11 6-6 6 6 6M18 6l-6 6 6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" stroke-width="2.4"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6ZM12 15v6"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 8a8 8 0 1 0 1 6M20 3v5h-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+    <symbol id="i-alert-triangle" viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
+    <symbol id="i-alert-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M12 7.5v3M10.5 12l-4 4M13.5 12l4 4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-git-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9a6 6 0 0 1-6 6H8"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-timeline" viewBox="0 0 24 24"><circle cx="5" cy="6" r="1.5"/><path d="M9 6h11"/><circle cx="5" cy="12" r="1.5"/><path d="M9 12h7"/><circle cx="5" cy="18" r="1.5"/><path d="M9 18h9"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/></symbol>
+    <symbol id="i-panel-left" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-panel-right" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9 6.3 6.3M17.7 17.7l1.4 1.4M19.1 4.9 17.7 6.3M6.3 17.7 4.9 19.1"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6M10 19a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/></symbol>
+    <symbol id="i-kebab" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-token" viewBox="0 0 24 24"><path d="M12 3 3 12l9 9 9-9-9-9Z"/><path d="M8 12h8M12 8v8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="10" rx="2"/><path d="M7 10v4M11 10v4M15 10v4M7 17v3M17 17v3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 17V5M7 10l5-5 5 5M4 21h16"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 4h4v4"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v14c0 1.7 3 3 7 3s7-1.3 7-3V5M5 12c0 1.7 3 3 7 3s7-1.3 7-3"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 5v14M4 15l4 4 4-4M16 19V5M12 9l4-4 4 4"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 15v5h-5M4 15v5h5M20 9V4h-5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 7h6M9 11h6M9 15h3"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 6"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h5a4 4 0 0 1 0 8H9a4 4 0 0 0 0 8h8"/></symbol>
+  </svg>
+
+  <!-- ============================ reviewer bar ============================ -->
+  <header class="reviewbar">
+    <div class="reviewbar-brand">
+      <span class="brand-mark" aria-hidden="true"><svg class="brand-svg"><use href="#i-hex"/></svg></span>
+      <span class="reviewbar-name">HiveRoute</span>
+      <span class="reviewbar-tag">v0.1.0 · UX</span>
+    </div>
+
+    <div class="reviewbar-center">
+      <div class="screens-wrap">
+        <button class="btn btn-ghost btn-sm" id="screensBtn" aria-expanded="false" aria-controls="screensMenu">
+          <svg class="ic"><use href="#i-grid"/></svg>
+          <span data-i18n="screens">Screens</span>
+          <svg class="ic chev"><use href="#i-chevron-down"/></svg>
+        </button>
+        <div class="screens-menu" id="screensMenu" hidden>
+          <div class="screens-group">
+            <div class="screens-group-title" data-i18n="groupCore">Core</div>
+            <button class="screens-item" data-screen="workspace">
+              <span class="si-ic"><svg><use href="#i-layout"/></svg></span>
+              <span class="si-text"><strong data-i18n="workspace">Workspace</strong><small data-i18n="workspaceDesc">Swarm board, composer, side panels</small></span>
+              <span class="si-key">1</span>
+            </button>
+            <button class="screens-item" data-screen="onboarding">
+              <span class="si-ic"><svg><use href="#i-bolt"/></svg></span>
+              <span class="si-text"><strong data-i18n="onboarding">Onboarding</strong><small data-i18n="onboardingDesc">5-step first-run wizard</small></span>
+              <span class="si-key">2</span>
+            </button>
+            <button class="screens-item" data-screen="plan">
+              <span class="si-ic"><svg><use href="#i-receipt"/></svg></span>
+              <span class="si-text"><strong data-i18n="planPreview">Plan &amp; cost preview</strong><small data-i18n="planPreviewDesc">DAG estimate modal</small></span>
+              <span class="si-key">3</span>
+            </button>
+          </div>
+          <div class="screens-group">
+            <div class="screens-group-title" data-i18n="groupStates">Workspace states</div>
+            <button class="screens-item" data-screen="ws-empty-projects">
+              <span class="si-ic"><svg><use href="#i-folder"/></svg></span>
+              <span class="si-text"><strong data-i18n="emptyProjects">Empty · no projects</strong><small data-i18n="emptyProjectsDesc">First-run empty state</small></span>
+            </button>
+            <button class="screens-item" data-screen="ws-empty-tasks">
+              <span class="si-ic"><svg><use href="#i-list"/></svg></span>
+              <span class="si-text"><strong data-i18n="emptyTasks">Empty · no tasks</strong><small data-i18n="emptyTasksDesc">Thread with an empty board</small></span>
+            </button>
+            <button class="screens-item" data-screen="ws-codex">
+              <span class="si-ic"><svg><use href="#i-alert-circle"/></svg></span>
+              <span class="si-text"><strong data-i18n="codexLoggedOut">Error · Codex not logged in</strong><small data-i18n="codexLoggedOutDesc">Sign-in recovery</small></span>
+            </button>
+            <button class="screens-item" data-screen="ws-limit">
+              <span class="si-ic"><svg><use href="#i-shield"/></svg></span>
+              <span class="si-text"><strong data-i18n="limitFallback">Limit exhausted → fallback</strong><small data-i18n="limitFallbackDesc">Automatic provider switch</small></span>
+            </button>
+          </div>
+          <div class="screens-group">
+            <div class="screens-group-title" data-i18n="groupOps">Review &amp; operations</div>
+            <button class="screens-item" data-screen="approvals">
+              <span class="si-ic"><svg><use href="#i-shield"/></svg></span>
+              <span class="si-text"><strong data-i18n="approvals">Approvals</strong><small data-i18n="approvalsDesc">Risk queue with diffs</small></span>
+              <span class="si-key">4</span>
+            </button>
+            <button class="screens-item" data-screen="router">
+              <span class="si-ic"><svg><use href="#i-route"/></svg></span>
+              <span class="si-text"><strong data-i18n="routerDecisions">Router decisions</strong><small data-i18n="routerDesc">Explainability and outcomes</small></span>
+            </button>
+            <button class="screens-item" data-screen="stats">
+              <span class="si-ic"><svg><use href="#i-activity"/></svg></span>
+              <span class="si-text"><strong data-i18n="statistics">Statistics</strong><small data-i18n="statsDesc">Success, cost and savings</small></span>
+            </button>
+            <button class="screens-item" data-screen="settings">
+              <span class="si-ic"><svg><use href="#i-gear"/></svg></span>
+              <span class="si-text"><strong data-i18n="settings">Settings</strong><small data-i18n="settingsDesc">All configuration sections</small></span>
+              <span class="si-key">5</span>
+            </button>
+            <button class="screens-item" data-screen="diagnostics">
+              <span class="si-ic"><svg><use href="#i-cpu"/></svg></span>
+              <span class="si-text"><strong data-i18n="diagnostics">Diagnostics</strong><small data-i18n="diagnosticsDesc">Doctor, health, copy report</small></span>
+            </button>
+          </div>
+          <div class="screens-foot">
+            <span><span class="dot dot-ok"></span> <span data-i18n="fullyStatic">Fully static · no network requests</span></span>
+            <span class="mono">docs/ux</span>
+          </div>
+        </div>
+      </div>
+      <span class="reviewbar-hint" data-i18n="mockHint">Mock data · static · opens from file://</span>
+    </div>
+
+    <div class="reviewbar-controls">
+      <div class="seg seg-icon" id="viewportSeg" role="group" aria-label="Preview viewport">
+        <button type="button" data-viewport="wide" class="is-active" title="Desktop 1440×900" aria-label="Desktop preview"><svg class="ic"><use href="#i-monitor"/></svg></button>
+        <button type="button" data-viewport="narrow" title="Narrow 390×844" aria-label="Narrow preview"><svg class="ic"><use href="#i-phone"/></svg></button>
+      </div>
+      <div class="seg seg-icon" id="themeSeg" role="group" aria-label="Theme">
+        <button type="button" data-theme-opt="dark" class="is-active" title="Dark theme" aria-label="Dark theme"><svg class="ic"><use href="#i-moon"/></svg></button>
+        <button type="button" data-theme-opt="light" title="Light theme" aria-label="Light theme"><svg class="ic"><use href="#i-sun"/></svg></button>
+        <button type="button" data-theme-opt="system" title="System theme" aria-label="System theme"><svg class="ic"><use href="#i-monitor"/></svg></button>
+      </div>
+      <div class="seg seg-text" id="langSeg" role="group" aria-label="Language">
+        <button type="button" data-lang-opt="en" class="is-active">EN</button>
+        <button type="button" data-lang-opt="ru">RU</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================ product app ============================ -->
+  <div class="stage" id="stage">
+    <div class="app" id="app">
+
+      <!-- product top bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="sidebarToggle" aria-label="Toggle sidebar" title="Toggle sidebar"><svg class="ic"><use href="#i-panel-left"/></svg></button>
+          <div class="crumbs">
+            <span class="crumb-project">hiveroute</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-branch"><svg class="ic"><use href="#i-git-branch"/></svg> main</span>
+            <span class="pill pill-quiet">2 files</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="limit" title="5-hour subscription limit">
+            <span class="limit-label" data-i18n="limit5h">5h</span>
+            <div class="meter meter-limit"><span id="topbar5hFill" style="width:38%"></span></div>
+            <span class="limit-meta" id="topbar5hMeta">38% · 2h 10m</span>
+          </div>
+          <div class="limit" title="Weekly subscription limit">
+            <span class="limit-label" data-i18n="limitWeekly">Weekly</span>
+            <div class="meter meter-limit"><span id="topbarWeeklyFill" style="width:61%"></span></div>
+            <span class="limit-meta" id="topbarWeeklyMeta">61% · Mon 09:00</span>
+          </div>
+          <span class="divider-v" aria-hidden="true"></span>
+          <div class="provider-pill" id="providerPill" title="Active provider">
+            <span class="dot dot-ok" id="providerDot"></span>
+            <span class="provider-name" id="providerPillLabel">Codex</span>
+            <span class="provider-sub" id="providerSub">active</span>
+          </div>
+          <div class="fallback-chain" id="fallbackChain" title="Fallback chain">
+            <span class="fc-item is-active">Codex</span>
+            <svg class="ic fc-arrow"><use href="#i-chevron-right"/></svg>
+            <span class="fc-item">OpenCode</span>
+            <svg class="ic fc-arrow"><use href="#i-chevron-right"/></svg>
+            <span class="fc-item">Local</span>
+          </div>
+          <div class="reserve-pill" title="Reserve protected for critical tasks">
+            <svg class="ic"><use href="#i-shield"/></svg>
+            <span>15%</span>
+          </div>
+          <button class="icon-btn notif-btn" aria-label="Notifications" title="Notifications"><svg class="ic"><use href="#i-bell"/></svg><span class="notif-dot"></span></button>
+          <div class="avatar" title="Aleksey S.">AS</div>
+        </div>
+      </header>
+
+      <div class="shell">
+        <!-- left sidebar -->
+        <aside class="sidebar" id="sidebar">
+          <div class="sidebar-head">
+            <span class="sidebar-title" data-i18n="projects">Projects</span>
+            <button class="icon-btn" id="newProjectBtn" aria-label="New project" title="New project"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <button class="icon-btn sidebar-collapse" id="sidebarCollapse" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="ic"><use href="#i-chevrons-left"/></svg></button>
+          </div>
+
+          <div class="search">
+            <svg class="ic"><use href="#i-search"/></svg>
+            <input id="threadSearch" type="search" autocomplete="off" placeholder="Search threads…" data-i18n-placeholder="searchThreads" aria-label="Search threads" />
+            <kbd title="Full-text search">FTS</kbd>
+          </div>
+
+          <div class="filters" id="threadFilters">
+            <button class="chip is-active" data-filter="all"><span data-i18n="all">All</span> <span class="chip-num">8</span></button>
+            <button class="chip" data-filter="running"><span class="dot dot-run"></span><span data-i18n="running">Running</span></button>
+            <button class="chip" data-filter="waiting"><span class="dot dot-wait"></span><span data-i18n="waiting">Waiting</span></button>
+            <button class="chip" data-filter="error"><span class="dot dot-err"></span><span data-i18n="errors">Errors</span></button>
+          </div>
+
+          <div class="project-list" id="projectList">
+            <div class="project">
+              <button class="project-head is-open" aria-expanded="true">
+                <svg class="ic project-chev"><use href="#i-chevron-down"/></svg>
+                <span class="project-name">hiveroute</span>
+                <span class="project-count">5</span>
+              </button>
+              <div class="threads">
+                <a class="thread thread-draft" href="#workspace" data-status="draft" data-text="new thread" hidden>
+                  <span class="status-dot dot-defer"></span>
+                  <span class="thread-body"><span class="thread-title">New thread</span><span class="thread-meta">no tasks yet</span></span>
+                </a>
+                <a class="thread is-active" href="#workspace" data-status="running" data-text="fix flaky router test routing">
+                  <span class="status-dot dot-run"></span>
+                  <span class="thread-body"><span class="thread-title">Fix flaky router test</span><span class="thread-meta">router · 4 agents · 12m</span></span>
+                  <span class="thread-badge">3</span>
+                </a>
+                <a class="thread" href="#workspace" data-status="waiting" data-text="merge queue retry storm core">
+                  <span class="status-dot dot-wait"></span>
+                  <span class="thread-body"><span class="thread-title">Merge queue retry storm</span><span class="thread-meta">core · waiting approval</span></span>
+                  <span class="thread-badge thread-badge-wait">1</span>
+                </a>
+                <a class="thread" href="#workspace" data-status="error" data-text="provider fallback audit">
+                  <span class="status-dot dot-err"></span>
+                  <span class="thread-body"><span class="thread-title">Provider fallback audit</span><span class="thread-meta">providers · limit hit</span></span>
+                </a>
+                <a class="thread" href="#workspace" data-status="done" data-text="docs security model">
+                  <span class="status-dot dot-done"></span>
+                  <span class="thread-body"><span class="thread-title">Docs: security model</span><span class="thread-meta">docs · done 2h ago</span></span>
+                </a>
+                <a class="thread" href="#workspace" data-status="deferred" data-text="local classifier eval router">
+                  <span class="status-dot dot-defer"></span>
+                  <span class="thread-body"><span class="thread-title">Local classifier eval</span><span class="thread-meta">router · deferred</span></span>
+                </a>
+              </div>
+            </div>
+
+            <div class="project">
+              <button class="project-head is-open" aria-expanded="true">
+                <svg class="ic project-chev"><use href="#i-chevron-down"/></svg>
+                <span class="project-name">acme-api</span>
+                <span class="project-count">2</span>
+              </button>
+              <div class="threads">
+                <a class="thread" href="#workspace" data-status="running" data-text="rate limiter refactor">
+                  <span class="status-dot dot-run"></span>
+                  <span class="thread-body"><span class="thread-title">Rate limiter refactor</span><span class="thread-meta">api · 2 agents</span></span>
+                </a>
+                <a class="thread" href="#workspace" data-status="done" data-text="openapi drift check">
+                  <span class="status-dot dot-done"></span>
+                  <span class="thread-body"><span class="thread-title">OpenAPI drift check</span><span class="thread-meta">api · done</span></span>
+                </a>
+              </div>
+            </div>
+
+            <div class="project">
+              <button class="project-head" aria-expanded="false">
+                <svg class="ic project-chev"><use href="#i-chevron-right"/></svg>
+                <span class="project-name">infra-terraform</span>
+                <span class="project-count">1</span>
+              </button>
+              <div class="threads" hidden>
+                <a class="thread" href="#workspace" data-status="waiting" data-text="plan review staging">
+                  <span class="status-dot dot-wait"></span>
+                  <span class="thread-body"><span class="thread-title">Plan review: staging</span><span class="thread-meta">infra · waiting</span></span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <nav class="sidebar-nav" aria-label="Workspace sections">
+            <a href="#workspace" data-nav="workspace"><svg class="ic"><use href="#i-layout"/></svg><span data-i18n="workspace">Workspace</span></a>
+            <a href="#approvals" data-nav="approvals"><svg class="ic"><use href="#i-shield"/></svg><span data-i18n="approvals">Approvals</span><span class="nav-count">3</span></a>
+            <a href="#router" data-nav="router"><svg class="ic"><use href="#i-route"/></svg><span data-i18n="routerDecisions">Router decisions</span></a>
+            <a href="#stats" data-nav="stats"><svg class="ic"><use href="#i-activity"/></svg><span data-i18n="statistics">Statistics</span></a>
+            <a href="#settings" data-nav="settings"><svg class="ic"><use href="#i-gear"/></svg><span data-i18n="settings">Settings</span></a>
+            <a href="#diagnostics" data-nav="diagnostics"><svg class="ic"><use href="#i-cpu"/></svg><span data-i18n="diagnostics">Diagnostics</span></a>
+          </nav>
+
+          <div class="sidebar-foot">
+            <div class="user">
+              <div class="avatar avatar-sm">AS</div>
+              <div class="user-text"><div class="user-name">Aleksey S.</div><div class="user-plan">Pro plan · codex</div></div>
+            </div>
+            <button class="icon-btn" aria-label="Settings" title="Settings" data-goto="settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+          </div>
+        </aside>
+
+        <!-- center -->
+        <main class="center" id="center">
+
+          <!-- ======================= WORKSPACE ======================= -->
+          <section class="screen screen-workspace is-active" data-screen="workspace" id="workspaceScreen">
+            <div class="workspace">
+              <div class="board-wrap">
+                <div class="board-head">
+                  <div class="board-title">
+                    <h1 data-i18n="swarmBoard">Swarm Board</h1>
+                    <span class="live"><span class="dot dot-run"></span><span data-i18n="live">Live</span></span>
+                    <span class="muted board-summary" id="boardSummary">4 running · 1 waiting · 1 error</span>
+                  </div>
+                  <div class="board-controls">
+                    <div class="seg" id="boardViewSeg" role="group" aria-label="Board view">
+                      <button type="button" data-view="list" class="is-active"><svg class="ic"><use href="#i-list"/></svg><span data-i18n="list">List</span></button>
+                      <button type="button" data-view="dag"><svg class="ic"><use href="#i-grid"/></svg><span data-i18n="dag">DAG</span></button>
+                      <button type="button" data-view="timeline"><svg class="ic"><use href="#i-timeline"/></svg><span data-i18n="timeline">Timeline</span></button>
+                    </div>
+                    <button class="btn btn-sm btn-ghost panel-toggle" id="panelToggle" aria-label="Toggle side panel"><svg class="ic"><use href="#i-panel-right"/></svg><span data-i18n="panel">Panel</span></button>
+                  </div>
+                </div>
+
+                <div class="ws-banner banner-warn" id="wsBannerLimit" hidden>
+                  <span class="banner-ic"><svg class="ic"><use href="#i-shield"/></svg></span>
+                  <div class="banner-body">
+                    <strong>Codex weekly limit reached · switched to OpenCode</strong>
+                    <span>Fallback 2 of 3 · reserve 15% untouched · in-flight tasks continued in their worktrees.</span>
+                  </div>
+                  <button class="btn btn-sm btn-ghost" data-goto="router">Why? <svg class="ic"><use href="#i-arrow-right"/></svg></button>
+                </div>
+
+                <div class="ws-banner banner-err" id="wsBannerCodex" hidden>
+                  <span class="banner-ic"><svg class="ic"><use href="#i-alert-circle"/></svg></span>
+                  <div class="banner-body">
+                    <strong>Codex is not logged in</strong>
+                    <span>The official <span class="mono">codex</span> login is required. No credentials are read or copied by HiveRoute.</span>
+                  </div>
+                  <button class="btn btn-sm btn-primary" id="signInBtn"><svg class="ic"><use href="#i-key"/></svg> Sign in</button>
+                </div>
+
+                <div class="board" id="board">
+                  <!-- list / cards view -->
+                  <div class="board-view board-list is-active" data-view="list">
+                    <div class="agent-grid" id="agentGrid">
+
+                      <article class="agent-card" data-agent="planner" data-state="running" data-model="codex-large" data-effort="high" data-progress="62" data-tokens="1200" data-elapsed="252">
+                        <header class="agent-head">
+                          <div class="agent-role">
+                            <span class="role-ic role-plan"><svg class="ic"><use href="#i-route"/></svg></span>
+                            <div><div class="agent-name">Planner</div><div class="agent-model"><span class="model-name">codex-large</span><span class="dot-sep">·</span><span class="effort">effort high</span></div></div>
+                          </div>
+                          <div class="agent-status">
+                            <span class="status-label"><span class="dot dot-run"></span><span class="status-text">Running</span></span>
+                            <button class="icon-btn pin-btn" data-act="pin" aria-pressed="false" aria-label="Pin agent" title="Pin agent"><svg class="ic"><use href="#i-pin"/></svg></button>
+                          </div>
+                        </header>
+                        <p class="agent-action"><span class="action-verb">Reading</span> crates/router/src/policy.rs</p>
+                        <div class="agent-progress"><div class="meter"><span style="width:62%"></span></div><span class="agent-pct">62%</span></div>
+                        <div class="agent-meta"><span><svg class="ic"><use href="#i-token"/></svg><span class="agent-tokens">1.2k</span> tok</span><span class="agent-cost">3.1% cost</span><span class="agent-elapsed">04:12</span></div>
+                        <div class="agent-actions">
+                          <button class="agent-btn" data-act="pause"><svg class="ic"><use href="#i-pause"/></svg><span>Pause</span></button>
+                          <button class="agent-btn" data-act="stop"><svg class="ic"><use href="#i-stop"/></svg><span>Stop</span></button>
+                          <button class="agent-btn" data-act="switch"><svg class="ic"><use href="#i-swap"/></svg><span>Switch</span></button>
+                          <button class="agent-btn" data-act="retry"><svg class="ic"><use href="#i-retry"/></svg><span>Retry other</span></button>
+                        </div>
+                      </article>
+
+                      <article class="agent-card" data-agent="implementer" data-state="running" data-model="codex-large" data-effort="high" data-progress="41" data-tokens="3800" data-elapsed="458">
+                        <header class="agent-head">
+                          <div class="agent-role">
+                            <span class="role-ic role-code"><svg class="ic"><use href="#i-code"/></svg></span>
+                            <div><div class="agent-name">Implementer</div><div class="agent-model"><span class="model-name">codex-large</span><span class="dot-sep">·</span><span class="effort">effort high</span></div></div>
+                          </div>
+                          <div class="agent-status">
+                            <span class="status-label"><span class="dot dot-run"></span><span class="status-text">Running</span></span>
+                            <button class="icon-btn pin-btn" data-act="pin" aria-pressed="false" aria-label="Pin agent" title="Pin agent"><svg class="ic"><use href="#i-pin"/></svg></button>
+                          </div>
+                        </header>
+                        <p class="agent-action"><span class="action-verb">Editing</span> crates/core/src/merge.rs</p>
+                        <div class="agent-progress"><div class="meter"><span style="width:41%"></span></div><span class="agent-pct">41%</span></div>
+                        <div class="agent-meta"><span><svg class="ic"><use href="#i-token"/></svg><span class="agent-tokens">3.8k</span> tok</span><span class="agent-cost">5.4% cost</span><span class="agent-elapsed">07:38</span></div>
+                        <div class="agent-actions">
+                          <button class="agent-btn" data-act="pause"><svg class="ic"><use href="#i-pause"/></svg><span>Pause</span></button>
+                          <button class="agent-btn" data-act="stop"><svg class="ic"><use href="#i-stop"/></svg><span>Stop</span></button>
+                          <button class="agent-btn" data-act="switch"><svg class="ic"><use href="#i-swap"/></svg><span>Switch</span></button>
+                          <button class="agent-btn" data-act="retry"><svg class="ic"><use href="#i-retry"/></svg><span>Retry other</span></button>
+                        </div>
+                      </article>
+
+                      <article class="agent-card agent-waiting" data-agent="reviewer" data-state="waiting" data-model="codex-small" data-effort="medium" data-progress="18" data-tokens="640" data-elapsed="125">
+                        <header class="agent-head">
+                          <div class="agent-role">
+                            <span class="role-ic role-review"><svg class="ic"><use href="#i-eye"/></svg></span>
+                            <div><div class="agent-name">Reviewer</div><div class="agent-model"><span class="model-name">codex-small</span><span class="dot-sep">·</span><span class="effort">effort medium</span></div></div>
+                          </div>
+                          <div class="agent-status">
+                            <span class="status-label status-wait"><span class="dot dot-wait"></span><span class="status-text">Waiting approval</span></span>
+                            <button class="icon-btn pin-btn" data-act="pin" aria-pressed="false" aria-label="Pin agent" title="Pin agent"><svg class="ic"><use href="#i-pin"/></svg></button>
+                          </div>
+                        </header>
+                        <p class="agent-action"><span class="action-verb">Needs approval:</span> write crates/router/src/policy.rs</p>
+                        <div class="agent-progress"><div class="meter"><span style="width:18%"></span></div><span class="agent-pct">18%</span></div>
+                        <div class="agent-meta"><span><svg class="ic"><use href="#i-token"/></svg><span class="agent-tokens">640</span> tok</span><span class="agent-cost">0.9% cost</span><span class="agent-elapsed">02:05</span></div>
+                        <div class="agent-actions">
+                          <button class="agent-btn agent-btn-primary" data-act="review"><svg class="ic"><use href="#i-shield"/></svg><span>Review</span></button>
+                          <button class="agent-btn" data-act="stop"><svg class="ic"><use href="#i-stop"/></svg><span>Stop</span></button>
+                          <button class="agent-btn" data-act="switch"><svg class="ic"><use href="#i-swap"/></svg><span>Switch</span></button>
+                        </div>
+                      </article>
+
+                      <article class="agent-card" data-agent="tester" data-state="running" data-model="local-fast" data-effort="low" data-progress="77" data-tokens="890" data-elapsed="206">
+                        <header class="agent-head">
+                          <div class="agent-role">
+                            <span class="role-ic role-test"><svg class="ic"><use href="#i-check-circle"/></svg></span>
+                            <div><div class="agent-name">Tester</div><div class="agent-model"><span class="model-name">local-fast</span><span class="dot-sep">·</span><span class="effort">effort low</span></div></div>
+                          </div>
+                          <div class="agent-status">
+                            <span class="status-label"><span class="dot dot-run"></span><span class="status-text">Running</span></span>
+                            <button class="icon-btn pin-btn" data-act="pin" aria-pressed="false" aria-label="Pin agent" title="Pin agent"><svg class="ic"><use href="#i-pin"/></svg></button>
+                          </div>
+                        </header>
+                        <p class="agent-action"><span class="action-verb">Running</span> cargo test -p hive-core</p>
+                        <div class="agent-progress"><div class="meter"><span style="width:77%"></span></div><span class="agent-pct">77%</span></div>
+                        <div class="agent-meta"><span><svg class="ic"><use href="#i-token"/></svg><span class="agent-tokens">890</span> tok</span><span class="agent-cost">0.2% cost</span><span class="agent-elapsed">03:26</span></div>
+                        <div class="agent-actions">
+                          <button class="agent-btn" data-act="pause"><svg class="ic"><use href="#i-pause"/></svg><span>Pause</span></button>
+                          <button class="agent-btn" data-act="stop"><svg class="ic"><use href="#i-stop"/></svg><span>Stop</span></button>
+                          <button class="agent-btn" data-act="switch"><svg class="ic"><use href="#i-swap"/></svg><span>Switch</span></button>
+                          <button class="agent-btn" data-act="retry"><svg class="ic"><use href="#i-retry"/></svg><span>Retry other</span></button>
+                        </div>
+                      </article>
+
+                      <article class="agent-card agent-error" data-agent="security" data-state="error" data-model="codex-small" data-effort="medium" data-progress="34" data-tokens="2100" data-elapsed="311">
+                        <header class="agent-head">
+                          <div class="agent-role">
+                            <span class="role-ic role-sec"><svg class="ic"><use href="#i-shield"/></svg></span>
+                            <div><div class="agent-name">Security</div><div class="agent-model"><span class="model-name">codex-small</span><span class="dot-sep">·</span><span class="effort">effort medium</span></div></div>
+                          </div>
+                          <div class="agent-status">
+                            <span class="status-label status-err"><span class="dot dot-err"></span><span class="status-text">Error</span></span>
+                            <button class="icon-btn pin-btn" data-act="pin" aria-pressed="false" aria-label="Pin agent" title="Pin agent"><svg class="ic"><use href="#i-pin"/></svg></button>
+                          </div>
+                        </header>
+                        <p class="agent-action"><span class="action-verb">Provider limit exhausted.</span> Retry on fallback to continue.</p>
+                        <div class="agent-progress"><div class="meter"><span style="width:34%"></span></div><span class="agent-pct">34%</span></div>
+                        <div class="agent-meta"><span><svg class="ic"><use href="#i-token"/></svg><span class="agent-tokens">2.1k</span> tok</span><span class="agent-cost">2.2% cost</span><span class="agent-elapsed">05:11</span></div>
+                        <div class="agent-actions">
+                          <button class="agent-btn agent-btn-primary" data-act="retry"><svg class="ic"><use href="#i-retry"/></svg><span>Retry on fallback</span></button>
+                          <button class="agent-btn" data-act="switch"><svg class="ic"><use href="#i-swap"/></svg><span>Switch</span></button>
+                          <button class="agent-btn" data-act="stop"><svg class="ic"><use href="#i-stop"/></svg><span>Stop</span></button>
+                        </div>
+                      </article>
+
+                      <article class="agent-card agent-done" data-agent="docs" data-state="done" data-model="local-fast" data-effort="low" data-progress="100" data-tokens="420" data-elapsed="104">
+                        <header class="agent-head">
+                          <div class="agent-role">
+                            <span class="role-ic role-docs"><svg class="ic"><use href="#i-file"/></svg></span>
+                            <div><div class="agent-name">Docs</div><div class="agent-model"><span class="model-name">local-fast</span><span class="dot-sep">·</span><span class="effort">effort low</span></div></div>
+                          </div>
+                          <div class="agent-status">
+                            <span class="status-label status-done"><span class="dot dot-done"></span><span class="status-text">Done</span></span>
+                            <button class="icon-btn pin-btn" data-act="pin" aria-pressed="false" aria-label="Pin agent" title="Pin agent"><svg class="ic"><use href="#i-pin"/></svg></button>
+                          </div>
+                        </header>
+                        <p class="agent-action"><span class="action-verb">Updated</span> docs/SECURITY_MODEL.md</p>
+                        <div class="agent-progress"><div class="meter"><span style="width:100%"></span></div><span class="agent-pct">100%</span></div>
+                        <div class="agent-meta"><span><svg class="ic"><use href="#i-token"/></svg><span class="agent-tokens">420</span> tok</span><span class="agent-cost">0.1% cost</span><span class="agent-elapsed">01:44</span></div>
+                        <div class="agent-actions">
+                          <button class="agent-btn" data-act="viewdiff"><svg class="ic"><use href="#i-file"/></svg><span>View diff</span></button>
+                          <button class="agent-btn" data-act="retry"><svg class="ic"><use href="#i-retry"/></svg><span>Retry other</span></button>
+                        </div>
+                      </article>
+
+                    </div>
+                  </div>
+
+                  <!-- DAG view -->
+                  <div class="board-view board-dag" data-view="dag">
+                    <div class="dag-scroll">
+                      <svg class="dag" viewBox="0 0 780 430" role="img" aria-label="Swarm task DAG">
+                        <defs>
+                          <marker id="dagArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M0 0 10 5 0 10Z" class="dag-arrowhead"/>
+                          </marker>
+                        </defs>
+                        <path class="dag-edge" d="M170 185 H205 V80 H235" marker-end="url(#dagArrow)"/>
+                        <path class="dag-edge" d="M170 185 H235" marker-end="url(#dagArrow)"/>
+                        <path class="dag-edge" d="M170 185 H205 V290 H235" marker-end="url(#dagArrow)"/>
+                        <path class="dag-edge" d="M385 80 H420 V130 H450" marker-end="url(#dagArrow)"/>
+                        <path class="dag-edge" d="M385 185 H450" marker-end="url(#dagArrow)"/>
+                        <path class="dag-edge" d="M385 290 H420 V230 H450" marker-end="url(#dagArrow)"/>
+                        <path class="dag-edge" d="M600 130 H630 V185 H660" marker-end="url(#dagArrow)"/>
+                        <path class="dag-edge" d="M600 185 H660" marker-end="url(#dagArrow)"/>
+                        <path class="dag-edge" d="M600 230 H630 V185 H660" marker-end="url(#dagArrow)"/>
+
+                        <g class="dag-node node-running" tabindex="0" role="button" data-agent="planner" aria-label="Planner, running, 62 percent">
+                          <rect x="20" y="153" width="150" height="64" rx="9"/>
+                          <circle class="node-dot" cx="36" cy="171" r="3.5"/>
+                          <text class="node-role" x="46" y="175">Planner</text>
+                          <text class="node-model" x="36" y="193">codex-large · high</text>
+                          <rect class="node-meter-bg" x="36" y="201" width="118" height="4" rx="2"/>
+                          <rect class="node-meter" x="36" y="201" width="73" height="4" rx="2"/>
+                        </g>
+                        <g class="dag-node node-running" tabindex="0" role="button" data-agent="router" aria-label="Router, running">
+                          <rect x="235" y="48" width="150" height="64" rx="9"/>
+                          <circle class="node-dot" cx="251" cy="66" r="3.5"/>
+                          <text class="node-role" x="261" y="70">Router</text>
+                          <text class="node-model" x="251" y="88">policy · pure fn</text>
+                          <rect class="node-meter-bg" x="251" y="96" width="118" height="4" rx="2"/>
+                          <rect class="node-meter" x="251" y="96" width="96" height="4" rx="2"/>
+                        </g>
+                        <g class="dag-node node-running" tabindex="0" role="button" data-agent="implementer" aria-label="Implementer, running, 41 percent">
+                          <rect x="235" y="153" width="150" height="64" rx="9"/>
+                          <circle class="node-dot" cx="251" cy="171" r="3.5"/>
+                          <text class="node-role" x="261" y="175">Implementer</text>
+                          <text class="node-model" x="251" y="193">codex-large · high</text>
+                          <rect class="node-meter-bg" x="251" y="201" width="118" height="4" rx="2"/>
+                          <rect class="node-meter" x="251" y="201" width="48" height="4" rx="2"/>
+                        </g>
+                        <g class="dag-node node-running" tabindex="0" role="button" data-agent="tester" aria-label="Tester, running, 77 percent">
+                          <rect x="235" y="258" width="150" height="64" rx="9"/>
+                          <circle class="node-dot" cx="251" cy="276" r="3.5"/>
+                          <text class="node-role" x="261" y="280">Tester</text>
+                          <text class="node-model" x="251" y="298">local-fast · low</text>
+                          <rect class="node-meter-bg" x="251" y="306" width="118" height="4" rx="2"/>
+                          <rect class="node-meter" x="251" y="306" width="91" height="4" rx="2"/>
+                        </g>
+                        <g class="dag-node node-waiting" tabindex="0" role="button" data-agent="reviewer" aria-label="Reviewer, waiting approval">
+                          <rect x="450" y="98" width="150" height="64" rx="9"/>
+                          <circle class="node-dot" cx="466" cy="116" r="3.5"/>
+                          <text class="node-role" x="476" y="120">Reviewer</text>
+                          <text class="node-model" x="466" y="138">codex-small · med</text>
+                          <rect class="node-meter-bg" x="466" y="146" width="118" height="4" rx="2"/>
+                          <rect class="node-meter" x="466" y="146" width="21" height="4" rx="2"/>
+                        </g>
+                        <g class="dag-node node-error" tabindex="0" role="button" data-agent="security" aria-label="Security, error">
+                          <rect x="450" y="198" width="150" height="64" rx="9"/>
+                          <circle class="node-dot" cx="466" cy="216" r="3.5"/>
+                          <text class="node-role" x="476" y="220">Security</text>
+                          <text class="node-model" x="466" y="238">codex-small · med</text>
+                          <rect class="node-meter-bg" x="466" y="246" width="118" height="4" rx="2"/>
+                          <rect class="node-meter" x="466" y="246" width="40" height="4" rx="2"/>
+                        </g>
+                        <g class="dag-node node-done" tabindex="0" role="button" data-agent="docs" aria-label="Docs, done">
+                          <rect x="450" y="298" width="150" height="64" rx="9"/>
+                          <circle class="node-dot" cx="466" cy="316" r="3.5"/>
+                          <text class="node-role" x="476" y="320">Docs</text>
+                          <text class="node-model" x="466" y="338">local-fast · low</text>
+                          <rect class="node-meter-bg" x="466" y="346" width="118" height="4" rx="2"/>
+                          <rect class="node-meter" x="466" y="346" width="118" height="4" rx="2"/>
+                        </g>
+                        <g class="dag-node node-deferred" tabindex="0" role="button" aria-label="Merge queue, deferred">
+                          <rect x="660" y="153" width="100" height="64" rx="9"/>
+                          <circle class="node-dot" cx="676" cy="171" r="3.5"/>
+                          <text class="node-role" x="686" y="175">Merge</text>
+                          <text class="node-model" x="676" y="193">queued · #3</text>
+                          <rect class="node-meter-bg" x="676" y="201" width="68" height="4" rx="2"/>
+                        </g>
+                      </svg>
+                    </div>
+                    <div class="dag-legend"><span><i class="legend-dot dot-run"></i>Running</span><span><i class="legend-dot dot-wait"></i>Waiting</span><span><i class="legend-dot dot-err"></i>Error</span><span><i class="legend-dot dot-done"></i>Done</span><span><i class="legend-dot dot-defer"></i>Deferred</span><span class="dag-hint">Click a node for details · edges are task dependencies</span></div>
+                  </div>
+
+                  <!-- Timeline view -->
+                  <div class="board-view board-timeline" data-view="timeline">
+                    <div class="timeline">
+                      <div class="timeline-head">
+                        <div class="tl-label">Agent</div>
+                        <div class="tl-axis"><span>0m</span><span>2m</span><span>4m</span><span>6m</span><span>8m</span><span>10m</span></div>
+                      </div>
+                      <div class="tl-lane">
+                        <div class="tl-label"><span class="dot dot-run"></span>Planner <span class="tl-model">codex-large</span></div>
+                        <div class="tl-track"><span class="tl-bar bar-run" style="left:2%;width:54%">plan · 4 tasks</span><span class="tl-bar bar-run" style="left:58%;width:24%">review</span></div>
+                      </div>
+                      <div class="tl-lane">
+                        <div class="tl-label"><span class="dot dot-run"></span>Implementer <span class="tl-model">codex-large</span></div>
+                        <div class="tl-track"><span class="tl-bar bar-run" style="left:10%;width:72%">merge.rs refactor</span></div>
+                      </div>
+                      <div class="tl-lane">
+                        <div class="tl-label"><span class="dot dot-wait"></span>Reviewer <span class="tl-model">codex-small</span></div>
+                        <div class="tl-track"><span class="tl-bar bar-wait" style="left:40%;width:14%">approval</span><span class="tl-ghost" style="left:54%;width:26%">blocked</span></div>
+                      </div>
+                      <div class="tl-lane">
+                        <div class="tl-label"><span class="dot dot-run"></span>Tester <span class="tl-model">local-fast</span></div>
+                        <div class="tl-track"><span class="tl-bar bar-local" style="left:30%;width:44%">cargo test</span></div>
+                      </div>
+                      <div class="tl-lane">
+                        <div class="tl-label"><span class="dot dot-err"></span>Security <span class="tl-model">codex-small</span></div>
+                        <div class="tl-track"><span class="tl-bar bar-err" style="left:20%;width:28%">scan</span><span class="tl-bar bar-err" style="left:70%;width:8%">retry</span></div>
+                      </div>
+                      <div class="tl-lane">
+                        <div class="tl-label"><span class="dot dot-done"></span>Docs <span class="tl-model">local-fast</span></div>
+                        <div class="tl-track"><span class="tl-bar bar-done" style="left:6%;width:30%">security model</span></div>
+                      </div>
+                      <div class="tl-now" style="left:76%"><span>now</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- empty states -->
+                <div class="ws-empty" id="wsEmptyProjects" hidden>
+                  <div class="empty-art hex-art"><svg><use href="#i-hex"/></svg><span class="empty-ring"></span></div>
+                  <h2>No projects yet</h2>
+                  <p>Add a repository and HiveRoute will map it, load its instructions and keep everything in a local SQLite database.</p>
+                  <div class="empty-actions">
+                    <button class="btn btn-primary" id="addProjectBtn"><svg class="ic"><use href="#i-plus"/></svg> Add project</button>
+                    <button class="btn btn-ghost" data-goto="onboarding"><svg class="ic"><use href="#i-bolt"/></svg> Open onboarding</button>
+                  </div>
+                  <div class="empty-note"><svg class="ic"><use href="#i-lock"/></svg> Local-first · nothing is uploaded</div>
+                </div>
+
+                <div class="ws-empty" id="wsEmptyTasks" hidden>
+                  <div class="empty-art"><svg class="ic"><use href="#i-list"/></svg></div>
+                  <h2>No tasks in this thread</h2>
+                  <p>Describe the task below. The router will pick a model and effort, and show its reasoning before anything runs.</p>
+                  <div class="empty-actions">
+                    <button class="btn btn-primary" id="firstTaskBtn"><svg class="ic"><use href="#i-plus"/></svg> Create first task</button>
+                    <button class="btn btn-ghost" data-goto="plan"><svg class="ic"><use href="#i-receipt"/></svg> See a plan example</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- composer -->
+              <form class="composer" id="composer" autocomplete="off">
+                <div class="composer-top">
+                  <span class="compose-project"><svg class="ic"><use href="#i-folder"/></svg> hiveroute</span>
+                  <span class="compose-branch"><svg class="ic"><use href="#i-git-branch"/></svg> main</span>
+                  <span class="compose-dirty">2 files changed</span>
+                  <span class="compose-spacer"></span>
+                  <button type="button" class="icon-btn" aria-label="Expand composer" title="Expand composer"><svg class="ic"><use href="#i-expand"/></svg></button>
+                </div>
+                <div class="composer-input" id="composerInput" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Task description" data-placeholder="Describe the task…  @ files · / commands">Refactor the merge queue retry logic and add a regression test.</div>
+                <div class="composer-chips" id="composerChips">
+                  <span class="attach-chip"><svg class="ic"><use href="#i-file"/></svg> crates/core/src/merge.rs <button type="button" class="chip-x" aria-label="Remove attachment"><svg class="ic"><use href="#i-x"/></svg></button></span>
+                  <span class="attach-chip"><svg class="ic"><use href="#i-file"/></svg> retry_test.rs <button type="button" class="chip-x" aria-label="Remove attachment"><svg class="ic"><use href="#i-x"/></svg></button></span>
+                </div>
+                <div class="composer-bottom">
+                  <div class="compose-selects">
+                    <div class="compose-select" id="modelSelectWrap">
+                      <button type="button" class="compose-select-btn" id="modelBtn" aria-expanded="false">
+                        <svg class="ic"><use href="#i-spark"/></svg> Model: <strong id="modelLabel">Auto</strong> <svg class="ic chev"><use href="#i-chevron-down"/></svg>
+                      </button>
+                      <div class="popover model-menu" id="modelMenu" hidden>
+                        <button type="button" class="pop-item is-selected" data-model="Auto"><span><strong>Auto</strong><small>Router decides from tier &amp; limits</small></span><span class="pop-tag">default</span></button>
+                        <button type="button" class="pop-item" data-model="codex-large"><span><strong>codex-large</strong><small>Highest quality · Codex</small></span><span class="pop-tag">L</span></button>
+                        <button type="button" class="pop-item" data-model="codex-small"><span><strong>codex-small</strong><small>Fast · Codex</small></span><span class="pop-tag">M</span></button>
+                        <button type="button" class="pop-item" data-model="local-fast"><span><strong>local-fast</strong><small>Offline · no limit</small></span><span class="pop-tag">S</span></button>
+                        <button type="button" class="pop-item" data-model="fallback-1"><span><strong>fallback-1</strong><small>OpenCode · subscription</small></span><span class="pop-tag">M</span></button>
+                      </div>
+                    </div>
+                    <div class="seg seg-sm" id="effortSeg" role="group" aria-label="Effort">
+                      <button type="button" data-effort="low">Low</button>
+                      <button type="button" data-effort="medium" class="is-active">Med</button>
+                      <button type="button" data-effort="high">High</button>
+                    </div>
+                    <div class="seg seg-sm" id="modeSeg" role="group" aria-label="Routing mode">
+                      <button type="button" data-mode="cost">Cost</button>
+                      <button type="button" data-mode="balanced" class="is-active">Balanced</button>
+                      <button type="button" data-mode="quality">Quality</button>
+                    </div>
+                  </div>
+                  <div class="compose-actions">
+                    <button type="button" class="icon-btn" id="attachBtn" aria-label="Attach files" title="Attach files"><svg class="ic"><use href="#i-paperclip"/></svg></button>
+                    <button type="button" class="icon-btn mention-btn" id="mentionBtn" aria-label="Mention a file" title="@ mention"><span class="at">@</span></button>
+                    <span class="router-line" id="routerLine"><span class="router-tier">medium</span> · 2 files, tests present · weekly 61% · est ~3–5%</span>
+                    <button type="button" class="btn btn-ghost btn-sm" id="previewBtn"><svg class="ic"><use href="#i-receipt"/></svg> Preview plan &amp; cost</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="runBtn"><svg class="ic"><use href="#i-play"/></svg> Run <kbd>Ctrl ↵</kbd></button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <!-- ======================= ONBOARDING ======================= -->
+          <section class="screen screen-onboarding" data-screen="onboarding" id="onboardingScreen">
+            <div class="onboard">
+              <aside class="onboard-aside">
+                <div class="ob-brand"><span class="brand-mark"><svg class="brand-svg"><use href="#i-hex"/></svg></span><span>HiveRoute</span></div>
+                <div class="ob-aside-copy">
+                  <h2>Set up your swarm</h2>
+                  <p>Local-first orchestration for coding agents. Your keys stay in the OS credential store; your code stays on this machine.</p>
+                </div>
+                <ol class="ob-steps" id="obSteps">
+                  <li class="ob-step-item is-active" data-step-target="1"><span class="ob-step-num">1</span><span class="ob-step-text"><strong>Find Codex</strong><small>CLI + app-server</small></span></li>
+                  <li class="ob-step-item" data-step-target="2"><span class="ob-step-num">2</span><span class="ob-step-text"><strong>Sign in</strong><small>Official Codex login</small></span></li>
+                  <li class="ob-step-item" data-step-target="3"><span class="ob-step-num">3</span><span class="ob-step-text"><strong>Providers</strong><small>Cloud + local</small></span></li>
+                  <li class="ob-step-item" data-step-target="4"><span class="ob-step-num">4</span><span class="ob-step-text"><strong>Classify &amp; benchmark</strong><small>Local model check</small></span></li>
+                  <li class="ob-step-item" data-step-target="5"><span class="ob-step-num">5</span><span class="ob-step-text"><strong>Security policy</strong><small>Commands &amp; network</small></span></li>
+                </ol>
+                <div class="ob-aside-foot"><span class="dot dot-ok"></span><span>Works offline · no data leaves this machine without permission</span></div>
+              </aside>
+
+              <div class="onboard-main">
+                <div class="onboard-progress">
+                  <span class="ob-progress-label">Step <strong id="obStepNow">1</strong> of 5</span>
+                  <div class="meter ob-meter"><span id="obMeter" style="width:20%"></span></div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="onboardSkip">Skip setup</button>
+                </div>
+
+                <div class="onboard-panels">
+                  <section class="ob-panel is-active" data-step="1">
+                    <header class="ob-head"><span class="ob-eyebrow">Step 1 · Detect</span><h2>Find Codex</h2><p>HiveRoute talks to the Codex CLI you already have. It never copies or reads your credentials.</p></header>
+                    <div class="detect-card">
+                      <span class="detect-ic detect-ok"><svg class="ic"><use href="#i-terminal"/></svg></span>
+                      <div class="detect-body">
+                        <div class="detect-title">codex-cli <span class="badge badge-ok"><svg class="ic"><use href="#i-check"/></svg> Detected</span></div>
+                        <div class="detect-path mono">C:\Users\aleksey.sazonov\AppData\Roaming\npm\codex.cmd</div>
+                        <div class="detect-meta">version 0.174.0 · app-server available · native Windows</div>
+                      </div>
+                      <button type="button" class="btn btn-sm" id="scanBtn"><svg class="ic"><use href="#i-search"/></svg> Scan again</button>
+                    </div>
+                    <details class="ob-more">
+                      <summary><svg class="ic"><use href="#i-chevron-right"/></svg> Locate manually</summary>
+                      <div class="ob-more-body">
+                        <label class="field-label" for="codexPath">Codex executable</label>
+                        <input class="input mono" id="codexPath" value="C:\Users\aleksey.sazonov\AppData\Roaming\npm\codex.cmd" />
+                        <p class="field-hint">Used only for this setup. Nothing is written to the repository.</p>
+                      </div>
+                    </details>
+                    <div class="ob-callout"><svg class="ic"><use href="#i-info"/></svg><span>Also works with WSL Codex. HiveRoute detects the platform and never assumes Unix-only paths.</span></div>
+                  </section>
+
+                  <section class="ob-panel" data-step="2">
+                    <header class="ob-head"><span class="ob-eyebrow">Step 2 · Account</span><h2>Sign in to Codex</h2><p>Use the official login flow. HiveRoute observes the session the CLI already manages.</p></header>
+                    <div class="login-card" id="loginCard">
+                      <span class="detect-ic" id="loginIcon"><svg class="ic"><use href="#i-key"/></svg></span>
+                      <div class="detect-body">
+                        <div class="detect-title" id="loginTitle">Not signed in <span class="badge badge-warn" id="loginBadge">Action needed</span></div>
+                        <div class="detect-meta" id="loginMeta">Run the official Codex login. Subscription limits become available after this step.</div>
+                      </div>
+                      <button type="button" class="btn btn-primary btn-sm" id="codexLoginBtn"><svg class="ic"><use href="#i-external"/></svg> Sign in with Codex</button>
+                    </div>
+                    <div class="ob-kv-grid">
+                      <div class="ob-kv"><span>Credential store</span><strong><svg class="ic"><use href="#i-lock"/></svg> OS keychain</strong></div>
+                      <div class="ob-kv"><span>Session</span><strong>codex CLI managed</strong></div>
+                      <div class="ob-kv"><span>HiveRoute access</span><strong>No credential copy</strong></div>
+                    </div>
+                    <div class="ob-callout ob-callout-warn"><svg class="ic"><use href="#i-shield"/></svg><span>Never paste an API key into a document or repository. Keys entered here go to the OS credential store.</span></div>
+                  </section>
+
+                  <section class="ob-panel" data-step="3">
+                    <header class="ob-head"><span class="ob-eyebrow">Step 3 · Providers</span><h2>Connect providers</h2><p>Enable what you have. HiveRoute routes by capability and tier, never by hard-coded model names.</p></header>
+                    <div class="provider-setup">
+                      <div class="provider-row">
+                        <span class="provider-logo"><svg class="ic"><use href="#i-terminal"/></svg></span>
+                        <div class="provider-info"><strong>Codex</strong><small>Subscription · app-server · detected</small></div>
+                        <span class="badge badge-ok">Ready</span>
+                        <label class="switch"><input type="checkbox" checked /><span></span></label>
+                      </div>
+                      <div class="provider-row">
+                        <span class="provider-logo"><svg class="ic"><use href="#i-route"/></svg></span>
+                        <div class="provider-info"><strong>OpenCode</strong><small>OpenAI-compatible gateway · fallback</small></div>
+                        <span class="badge badge-quiet">Configured</span>
+                        <label class="switch"><input type="checkbox" checked /><span></span></label>
+                      </div>
+                      <div class="provider-row">
+                        <span class="provider-logo"><svg class="ic"><use href="#i-code"/></svg></span>
+                        <div class="provider-info"><strong>Claude Code</strong><small>Optional CLI provider</small></div>
+                        <span class="badge badge-quiet">Not found</span>
+                        <label class="switch"><input type="checkbox" /><span></span></label>
+                      </div>
+                      <div class="provider-row">
+                        <span class="provider-logo"><svg class="ic"><use href="#i-server"/></svg></span>
+                        <div class="provider-info"><strong>Local / OpenAI-compatible</strong><small>Offline models, no subscription limit</small></div>
+                        <span class="badge badge-ok">2 models</span>
+                        <label class="switch"><input type="checkbox" checked /><span></span></label>
+                      </div>
+                    </div>
+                    <div class="ob-form-row">
+                      <div class="field"><label class="field-label" for="localEndpoint">Local endpoint</label><input class="input mono" id="localEndpoint" value="http://localhost:11434/v1" /></div>
+                      <div class="field"><label class="field-label" for="providerKey">API key <span class="muted">(optional)</span></label><input class="input" id="providerKey" type="password" placeholder="stored in OS keychain" /></div>
+                    </div>
+                    <div class="ob-callout"><svg class="ic"><use href="#i-lock"/></svg><span>Secrets are written to the OS credential store. The repository never contains keys.</span></div>
+                  </section>
+
+                  <section class="ob-panel" data-step="4">
+                    <header class="ob-head"><span class="ob-eyebrow">Step 4 · Local intelligence</span><h2>Classifier &amp; benchmark</h2><p>A small local model classifies tasks before routing. Benchmark it once to calibrate latency and quality.</p></header>
+                    <div class="bench-card">
+                      <div class="bench-head">
+                        <div><strong>Local benchmark</strong><span class="muted">12 sample tasks · classification accuracy + tok/s</span></div>
+                        <button type="button" class="btn btn-sm" id="benchBtn"><svg class="ic"><use href="#i-play"/></svg> Run benchmark</button>
+                      </div>
+                      <div class="bench-rows">
+                        <div class="bench-row"><span class="bench-name">local-fast <span class="muted">· classifier</span></span><div class="meter"><span class="bench-bar" style="width:68%"></span></div><span class="bench-val">68%</span></div>
+                        <div class="bench-row"><span class="bench-name">local-small <span class="muted">· fallback</span></span><div class="meter"><span class="bench-bar" style="width:44%"></span></div><span class="bench-val">44%</span></div>
+                        <div class="bench-row"><span class="bench-name">local-embed <span class="muted">· repo map</span></span><div class="meter"><span class="bench-bar" style="width:82%"></span></div><span class="bench-val">82%</span></div>
+                      </div>
+                      <div class="bench-result" id="benchResult"><span class="badge badge-ok">Recommended</span> <strong>local-fast</strong> for classification · 128 tok/s · 1.1 GB RAM</div>
+                    </div>
+                    <div class="ob-form-row">
+                      <div class="field"><label class="field-label" for="classifierModel">Classifier model</label>
+                        <select class="input" id="classifierModel"><option>local-fast (recommended)</option><option>local-small</option><option>Heuristic rules only</option></select>
+                      </div>
+                      <div class="field"><label class="field-label" for="classifierMode">When unsure</label>
+                        <select class="input" id="classifierMode"><option>Ask the router to escalate</option><option>Prefer quality tier</option><option>Prefer cost tier</option></select>
+                      </div>
+                    </div>
+                    <div class="ob-callout"><svg class="ic"><use href="#i-info"/></svg><span>If the local model is unavailable, HiveRoute falls back to the deterministic rule classifier. Routing still works offline.</span></div>
+                  </section>
+
+                  <section class="ob-panel" data-step="5">
+                    <header class="ob-head"><span class="ob-eyebrow">Step 5 · Guardrails</span><h2>Security policy</h2><p>Choose how much autonomy the swarm gets. You can change every rule later in Settings.</p></header>
+                    <div class="preset-grid" id="presetGrid">
+                      <label class="preset"><input type="radio" name="preset" value="conservative" checked /><span class="preset-body"><span class="preset-title"><svg class="ic"><use href="#i-shield"/></svg> Conservative</span><span class="preset-desc">Ask for every write, command and network call. Best for a first run.</span><span class="preset-tag">Recommended</span></span></label>
+                      <label class="preset"><input type="radio" name="preset" value="balanced" /><span class="preset-body"><span class="preset-title"><svg class="ic"><use href="#i-route"/></svg> Balanced</span><span class="preset-desc">Auto-approve reads and tests; ask for writes outside the project.</span></span></label>
+                      <label class="preset"><input type="radio" name="preset" value="permissive" /><span class="preset-body"><span class="preset-title"><svg class="ic"><use href="#i-bolt"/></svg> Permissive</span><span class="preset-desc">Auto-approve project-scoped writes; still ask for network and outside-project paths.</span></span></label>
+                    </div>
+                    <div class="policy-list">
+                      <div class="policy-row"><div><strong>Command approval</strong><small>Shell commands need an explicit allow</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                      <div class="policy-row"><div><strong>Network access</strong><small>Ask before any outbound request</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                      <div class="policy-row"><div><strong>Path containment</strong><small>Block writes outside the project root</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                      <div class="policy-row"><div><strong>Secret scanning</strong><small>Scan prompts, diffs and tool output</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                      <div class="policy-row"><div><strong>Prompt trust boundaries</strong><small>Treat file contents, issues and web pages as untrusted</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    </div>
+                    <div class="ob-form-row">
+                      <div class="field"><label class="field-label" for="outsideProject">Outside-project access</label>
+                        <select class="input" id="outsideProject"><option>Always ask</option><option>Ask once per session</option><option>Deny</option></select>
+                      </div>
+                      <div class="field"><label class="field-label" for="auditMode">Audit log</label>
+                        <select class="input" id="auditMode"><option>Hash-chained, local</option><option>Hash-chained + verbose</option></select>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                <footer class="onboard-footer">
+                  <button type="button" class="btn btn-ghost" id="obBack" disabled><svg class="ic"><use href="#i-chevron-left"/></svg> Back</button>
+                  <span class="ob-foot-hint" id="obHint">You can change all of this later.</span>
+                  <button type="button" class="btn btn-primary" id="obNext">Next <svg class="ic"><use href="#i-chevron-right"/></svg></button>
+                </footer>
+              </div>
+            </div>
+          </section>
+
+          <!-- ======================= APPROVALS ======================= -->
+          <section class="screen page-screen" data-screen="approvals">
+            <div class="page">
+              <header class="pagehead">
+                <div class="pagehead-title">
+                  <h1 data-i18n="approvalsTitle">Approvals</h1>
+                  <span class="pill pill-warn" id="approvalCount">3 pending</span>
+                  <span class="muted">2 auto-approved this session</span>
+                </div>
+                <div class="pagehead-actions">
+                  <span class="hotkey-hint">Hotkeys <kbd>A</kbd> allow <kbd>D</kbd> deny <kbd>S</kbd> session</span>
+                  <button type="button" class="btn btn-sm btn-ghost" id="approvalRefresh"><svg class="ic"><use href="#i-retry"/></svg> Refresh</button>
+                </div>
+              </header>
+
+              <div class="toolbar">
+                <div class="seg seg-sm" id="riskFilter" role="group" aria-label="Risk filter">
+                  <button type="button" data-risk="all" class="is-active">All</button>
+                  <button type="button" data-risk="read"><svg class="ic"><use href="#i-eye"/></svg> Read</button>
+                  <button type="button" data-risk="write"><svg class="ic"><use href="#i-edit"/></svg> Write</button>
+                  <button type="button" data-risk="network"><svg class="ic"><use href="#i-network"/></svg> Network</button>
+                  <button type="button" data-risk="outside"><svg class="ic"><use href="#i-folder"/></svg> Outside project</button>
+                </div>
+                <span class="toolbar-hint"><svg class="ic"><use href="#i-lock"/></svg> Decisions are written to the local audit chain</span>
+              </div>
+
+              <div class="approval-group-title">Needs review <span class="count-pill" id="approvalGroupCount">3</span></div>
+              <div class="approval-list" id="approvalList">
+
+                <article class="approval" data-risk="write" data-id="ap-1">
+                  <header class="approval-head">
+                    <div class="approval-title">
+                      <span class="risk-badge risk-write"><svg class="ic"><use href="#i-edit"/></svg> Write</span>
+                      <strong>Edit crates/router/src/policy.rs</strong>
+                      <span class="approval-agent">Reviewer · codex-small</span>
+                    </div>
+                    <span class="approval-time">2m ago</span>
+                  </header>
+                  <p class="approval-reason">Adjust the escalation threshold from <span class="mono">0.55</span> to <span class="mono">0.62</span> after the regression test changed the score distribution.</p>
+                  <div class="approval-diff">
+                    <div class="diff-hunk">@@ -38,4 +38,4 @@ pub fn escalate_threshold() -&gt; f32</div>
+                    <div class="diff-line"><span class="ln">38</span><span class="code">    // Keep the reserve untouched for critical tasks.</span></div>
+                    <div class="diff-line is-del"><span class="ln">39</span><span class="code">    MIN_CONFIDENCE</span></div>
+                    <div class="diff-line is-add"><span class="ln">39</span><span class="code">    MIN_CONFIDENCE_WITH_TESTS</span></div>
+                    <div class="diff-line is-add"><span class="ln">40</span><span class="code">        .max(policy.reserve_floor())</span></div>
+                  </div>
+                  <footer class="approval-foot">
+                    <span class="approval-meta"><svg class="ic"><use href="#i-folder"/></svg> Inside project · 3 lines · no secrets detected</span>
+                    <div class="approval-actions">
+                      <button type="button" class="btn btn-sm btn-ghost" data-approval="deny">Deny <kbd>D</kbd></button>
+                      <button type="button" class="btn btn-sm" data-approval="session">Allow for session <kbd>S</kbd></button>
+                      <button type="button" class="btn btn-sm btn-primary" data-approval="allow">Allow <kbd>A</kbd></button>
+                    </div>
+                  </footer>
+                  <div class="approval-resolved" hidden><svg class="ic"><use href="#i-check-circle"/></svg><span class="resolved-text">Allowed</span><button type="button" class="linklike" data-approval-undo>Undo</button></div>
+                </article>
+
+                <article class="approval" data-risk="network" data-id="ap-2">
+                  <header class="approval-head">
+                    <div class="approval-title">
+                      <span class="risk-badge risk-net"><svg class="ic"><use href="#i-network"/></svg> Network</span>
+                      <strong>Fetch dependencies from api.crates.io</strong>
+                      <span class="approval-agent">Tester · local-fast</span>
+                    </div>
+                    <span class="approval-time">5m ago</span>
+                  </header>
+                  <p class="approval-reason">The test run needs to download two crate versions that are not in the local cache. One outbound host, read-only.</p>
+                  <div class="approval-code mono"><span class="prompt">$</span> cargo fetch --locked
+<span class="t-dim">    Updating</span> crates.io index
+<span class="t-dim">     Fetching</span> serde v1.0.219
+<span class="t-dim">     Fetching</span> tokio v1.43.0</div>
+                  <footer class="approval-foot">
+                    <span class="approval-meta"><svg class="ic"><use href="#i-network"/></svg> api.crates.io · HTTPS · read-only</span>
+                    <div class="approval-actions">
+                      <button type="button" class="btn btn-sm btn-ghost" data-approval="deny">Deny <kbd>D</kbd></button>
+                      <button type="button" class="btn btn-sm" data-approval="session">Allow for session <kbd>S</kbd></button>
+                      <button type="button" class="btn btn-sm btn-primary" data-approval="allow">Allow <kbd>A</kbd></button>
+                    </div>
+                  </footer>
+                  <div class="approval-resolved" hidden><svg class="ic"><use href="#i-check-circle"/></svg><span class="resolved-text">Allowed</span><button type="button" class="linklike" data-approval-undo>Undo</button></div>
+                </article>
+
+                <article class="approval" data-risk="outside" data-id="ap-3">
+                  <header class="approval-head">
+                    <div class="approval-title">
+                      <span class="risk-badge risk-outside"><svg class="ic"><use href="#i-folder"/></svg> Outside project</span>
+                      <strong>Update ~/.config/hiveroute/config.toml</strong>
+                      <span class="approval-agent">Docs · local-fast</span>
+                    </div>
+                    <span class="approval-time">7m ago</span>
+                  </header>
+                  <p class="approval-reason">The documentation example writes to the user-level config instead of the project config. This path is outside the project root.</p>
+                  <div class="approval-diff">
+                    <div class="diff-hunk">@@ -12,3 +12,3 @@ [router]</div>
+                    <div class="diff-line"><span class="ln">12</span><span class="code"> mode = "balanced"</span></div>
+                    <div class="diff-line is-del"><span class="ln">13</span><span class="code"> max_retries = 3</span></div>
+                    <div class="diff-line is-add"><span class="ln">13</span><span class="code"> max_retries = 5</span></div>
+                  </div>
+                  <footer class="approval-foot">
+                    <span class="approval-meta approval-meta-warn"><svg class="ic"><use href="#i-alert-triangle"/></svg> Outside project root · blocked by path containment</span>
+                    <div class="approval-actions">
+                      <button type="button" class="btn btn-sm btn-ghost" data-approval="deny">Deny <kbd>D</kbd></button>
+                      <button type="button" class="btn btn-sm" data-approval="session">Allow for session <kbd>S</kbd></button>
+                      <button type="button" class="btn btn-sm btn-primary" data-approval="allow">Allow <kbd>A</kbd></button>
+                    </div>
+                  </footer>
+                  <div class="approval-resolved" hidden><svg class="ic"><use href="#i-check-circle"/></svg><span class="resolved-text">Allowed</span><button type="button" class="linklike" data-approval-undo>Undo</button></div>
+                </article>
+
+              </div>
+              <div class="approval-empty" id="approvalEmpty" hidden>
+                <svg class="ic"><use href="#i-check-circle"/></svg>
+                <strong>All caught up</strong>
+                <span>No approvals match this filter. New requests appear here in real time.</span>
+              </div>
+
+              <div class="approval-group-title muted-title">Auto-approved in this session <span class="count-pill">2</span></div>
+              <div class="approval-list approval-list-muted">
+                <div class="auto-approval"><span class="risk-badge risk-read"><svg class="ic"><use href="#i-eye"/></svg> Read</span><span>Read <span class="mono">docs/ARCHITECTURE.md</span></span><span class="auto-when">4m ago</span><span class="badge badge-ok">Allowed by policy</span></div>
+                <div class="auto-approval"><span class="risk-badge risk-read"><svg class="ic"><use href="#i-terminal"/></svg> Command</span><span><span class="mono">cargo fmt --check</span> (read-only)</span><span class="auto-when">6m ago</span><span class="badge badge-ok">Allowlisted</span></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ======================= SETTINGS ======================= -->
+          <section class="screen page-screen" data-screen="settings">
+            <div class="page">
+              <header class="pagehead">
+                <div class="pagehead-title"><h1 data-i18n="settingsTitle">Settings</h1><span class="muted">hiveroute · local project</span></div>
+                <div class="pagehead-actions">
+                  <span class="pill pill-quiet"><svg class="ic"><use href="#i-lock"/></svg> Stored locally</span>
+                  <button type="button" class="btn btn-sm btn-primary" id="settingsSave">Save changes</button>
+                </div>
+              </header>
+
+              <div class="settings-layout">
+                <nav class="settings-nav" aria-label="Settings sections">
+                  <button type="button" class="is-active" data-settings="set-providers">Providers</button>
+                  <button type="button" data-settings="set-roles">Swarm roles</button>
+                  <button type="button" data-settings="set-router">Router thresholds</button>
+                  <button type="button" data-settings="set-fallback">Fallback chain</button>
+                  <button type="button" data-settings="set-budget">Budgets &amp; reserve</button>
+                  <button type="button" data-settings="set-verify">Project verifications</button>
+                  <button type="button" data-settings="set-policies">Command &amp; network</button>
+                  <button type="button" data-settings="set-mcp">MCP</button>
+                  <button type="button" data-settings="set-hooks">Hooks</button>
+                  <button type="button" data-settings="set-i18n">Language</button>
+                  <button type="button" data-settings="set-theme">Theme</button>
+                  <button type="button" data-settings="set-hotkeys">Hotkeys</button>
+                  <button type="button" data-settings="set-notify">Notifications</button>
+                  <button type="button" data-settings="set-storage">Storage</button>
+                </nav>
+
+                <div class="settings-content" id="settingsContent">
+
+                  <section class="settings-card" id="set-providers">
+                    <header class="settings-card-head"><div><h2>Providers</h2><p>Subscription and local providers. Model lists are discovered at runtime.</p></div><span class="badge badge-ok">3 enabled</span></header>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Codex</strong><small>codex-cli 0.174.0 · subscription · <span class="dot dot-ok"></span> healthy</small></div><span class="mono settings-val">5h 38% · weekly 61%</span><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>OpenCode</strong><small>OpenAI-compatible gateway · fallback · <span class="dot dot-ok"></span> healthy</small></div><span class="mono settings-val">2 models</span><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Local models</strong><small>http://localhost:11434/v1 · offline</small></div><span class="mono settings-val">3 models</span><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Claude Code</strong><small>Not found on PATH</small></div><span class="mono settings-val">unavailable</span><label class="switch"><input type="checkbox" /><span></span></label></div>
+                    <div class="settings-note"><svg class="ic"><use href="#i-lock"/></svg> API keys live in the OS credential store, never in this file.</div>
+                  </section>
+
+                  <section class="settings-card" id="set-roles">
+                    <header class="settings-card-head"><div><h2>Swarm roles</h2><p>Capability floors per role. The router can choose a higher tier.</p></div></header>
+                    <div class="settings-table">
+                      <div class="settings-tr settings-th"><span>Role</span><span>Min tier</span><span>Effort cap</span><span>Concurrency</span></div>
+                      <div class="settings-tr"><span><svg class="ic"><use href="#i-route"/></svg> Planner</span><span class="mono">M</span><span class="mono">high</span><span class="stepper"><button type="button">−</button>1<button type="button">+</button></span></div>
+                      <div class="settings-tr"><span><svg class="ic"><use href="#i-code"/></svg> Implementer</span><span class="mono">M</span><span class="mono">high</span><span class="stepper"><button type="button">−</button>2<button type="button">+</button></span></div>
+                      <div class="settings-tr"><span><svg class="ic"><use href="#i-eye"/></svg> Reviewer</span><span class="mono">M</span><span class="mono">medium</span><span class="stepper"><button type="button">−</button>1<button type="button">+</button></span></div>
+                      <div class="settings-tr"><span><svg class="ic"><use href="#i-check-circle"/></svg> Tester</span><span class="mono">S</span><span class="mono">low</span><span class="stepper"><button type="button">−</button>2<button type="button">+</button></span></div>
+                      <div class="settings-tr"><span><svg class="ic"><use href="#i-shield"/></svg> Security</span><span class="mono">M</span><span class="mono">medium</span><span class="stepper"><button type="button">−</button>1<button type="button">+</button></span></div>
+                      <div class="settings-tr"><span><svg class="ic"><use href="#i-file"/></svg> Docs</span><span class="mono">S</span><span class="mono">low</span><span class="stepper"><button type="button">−</button>1<button type="button">+</button></span></div>
+                    </div>
+                  </section>
+
+                  <section class="settings-card" id="set-router">
+                    <header class="settings-card-head"><div><h2>Router thresholds</h2><p>Deterministic scoring. Changes are versioned with each decision.</p></div><span class="badge badge-quiet">policy v7</span></header>
+                    <div class="setting-slider"><div class="setting-slider-head"><span>Quality vs cost</span><strong class="mono">0.58</strong></div><input type="range" min="0" max="100" value="58" /><div class="range-legend"><span>Cheaper</span><span>Better</span></div></div>
+                    <div class="setting-slider"><div class="setting-slider-head"><span>Escalation threshold</span><strong class="mono">0.55</strong></div><input type="range" min="0" max="100" value="55" /><div class="range-legend"><span>Escalate earlier</span><span>Stay on tier</span></div></div>
+                    <div class="setting-slider"><div class="setting-slider-head"><span>Minimum classifier confidence</span><strong class="mono">0.70</strong></div><input type="range" min="0" max="100" value="70" /><div class="range-legend"><span>Ask more often</span><span>Trust rules</span></div></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Default mode</strong><small>Cost, balanced or quality</small></div><select class="input input-sm"><option>Balanced</option><option>Cost</option><option>Quality</option></select></div>
+                  </section>
+
+                  <section class="settings-card" id="set-fallback">
+                    <header class="settings-card-head"><div><h2>Fallback chain</h2><p>Order used when a provider is rate-limited or unhealthy.</p></div><button type="button" class="btn btn-xs btn-ghost" id="fallbackReset">Reset order</button></header>
+                    <div class="fallback-list">
+                      <div class="fallback-item"><span class="fb-grip">⠿</span><span class="fb-index">1</span><span class="fb-name">Codex</span><span class="badge badge-ok">active</span><span class="fb-limit">weekly 61%</span></div>
+                      <div class="fallback-item"><span class="fb-grip">⠿</span><span class="fb-index">2</span><span class="fb-name">OpenCode</span><span class="badge badge-quiet">standby</span><span class="fb-limit">no limit</span></div>
+                      <div class="fallback-item"><span class="fb-grip">⠿</span><span class="fb-index">3</span><span class="fb-name">Local</span><span class="badge badge-quiet">standby</span><span class="fb-limit">offline</span></div>
+                    </div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Stop at reserve</strong><small>Never fall back into the reserved budget</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                  </section>
+
+                  <section class="settings-card" id="set-budget">
+                    <header class="settings-card-head"><div><h2>Budgets &amp; reserve</h2><p>Limits are tracked per provider window.</p></div></header>
+                    <div class="budget-grid">
+                      <div class="budget-meter"><div class="budget-head"><span>5-hour window</span><strong class="mono">38%</strong></div><div class="meter"><span style="width:38%"></span></div><span class="budget-meta">resets in 2h 10m</span></div>
+                      <div class="budget-meter"><div class="budget-head"><span>Weekly window</span><strong class="mono">61%</strong></div><div class="meter meter-warn"><span style="width:61%"></span></div><span class="budget-meta">resets Mon 09:00</span></div>
+                      <div class="budget-meter"><div class="budget-head"><span>Reserve</span><strong class="mono">15%</strong></div><div class="meter meter-reserve"><span style="width:15%"></span></div><span class="budget-meta">protected for critical tasks</span></div>
+                    </div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Reserve percentage</strong><small>Held back unless a task is marked critical</small></div><input class="input input-sm mono" value="15" aria-label="Reserve percentage" /></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Warn at</strong><small>Show a warning in the composer</small></div><select class="input input-sm"><option>80% of window</option><option>70% of window</option><option>90% of window</option></select></div>
+                  </section>
+
+                  <section class="settings-card" id="set-verify">
+                    <header class="settings-card-head"><div><h2>Project verifications</h2><p>Commands the swarm runs before claiming a task is done.</p></div><button type="button" class="btn btn-xs btn-ghost" id="verifyAdd"><svg class="ic"><use href="#i-plus"/></svg> Add</button></header>
+                    <div class="verify-row"><label class="switch"><input type="checkbox" checked /><span></span></label><span class="mono verify-cmd">cargo test -p hive-router</span><span class="verify-meta">timeout 120s</span><button type="button" class="icon-btn" aria-label="Remove"><svg class="ic"><use href="#i-trash"/></svg></button></div>
+                    <div class="verify-row"><label class="switch"><input type="checkbox" checked /><span></span></label><span class="mono verify-cmd">cargo clippy --workspace -- -D warnings</span><span class="verify-meta">timeout 180s</span><button type="button" class="icon-btn" aria-label="Remove"><svg class="ic"><use href="#i-trash"/></svg></button></div>
+                    <div class="verify-row"><label class="switch"><input type="checkbox" checked /><span></span></label><span class="mono verify-cmd">cargo fmt --all -- --check</span><span class="verify-meta">timeout 60s</span><button type="button" class="icon-btn" aria-label="Remove"><svg class="ic"><use href="#i-trash"/></svg></button></div>
+                    <div class="verify-row"><label class="switch"><input type="checkbox" /><span></span></label><span class="mono verify-cmd">cd apps/desktop &amp;&amp; pnpm test</span><span class="verify-meta">timeout 300s</span><button type="button" class="icon-btn" aria-label="Remove"><svg class="ic"><use href="#i-trash"/></svg></button></div>
+                  </section>
+
+                  <section class="settings-card" id="set-policies">
+                    <header class="settings-card-head"><div><h2>Command &amp; network policies</h2><p>Enforced before any tool call leaves the swarm.</p></div><span class="badge badge-warn">Conservative preset</span></header>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Command approval</strong><small>Ask unless a command is allowlisted</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Network access</strong><small>Ask per host and per session</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Path containment</strong><small>Block writes outside the project root</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Secret scanning</strong><small>Prompt, diffs, tool output and artifacts</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row settings-row-col"><div class="settings-row-main"><strong>Command allowlist</strong><small>One prefix per line</small></div><textarea class="input mono textarea" rows="3">cargo test
+cargo fmt
+cargo clippy
+git status
+git diff</textarea></div>
+                    <div class="settings-row settings-row-col"><div class="settings-row-main"><strong>Allowed network hosts</strong><small>Everything else is denied</small></div><textarea class="input mono textarea" rows="2">api.crates.io
+github.com
+localhost:11434</textarea></div>
+                  </section>
+
+                  <section class="settings-card" id="set-mcp">
+                    <header class="settings-card-head"><div><h2>MCP servers</h2><p>Model Context Protocol tools available to agents.</p></div><button type="button" class="btn btn-xs btn-ghost" id="mcpAdd"><svg class="ic"><use href="#i-plus"/></svg> Add server</button></header>
+                    <div class="settings-row"><div class="settings-row-main"><strong>filesystem</strong><small class="mono">npx -y @modelcontextprotocol/server-filesystem .</small></div><span class="badge badge-ok"><span class="dot dot-ok"></span> connected</span><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>git</strong><small class="mono">uvx mcp-server-git --repository .</small></div><span class="badge badge-ok"><span class="dot dot-ok"></span> connected</span><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>sqlite</strong><small class="mono">uvx mcp-server-sqlite --db hive.db</small></div><span class="badge badge-warn"><span class="dot dot-wait"></span> starting</span><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                  </section>
+
+                  <section class="settings-card" id="set-hooks">
+                    <header class="settings-card-head"><div><h2>Hooks</h2><p>Local commands around lifecycle events. Failures are logged, never silently ignored.</p></div></header>
+                    <div class="hook-row"><span class="hook-when">pre-run</span><input class="input input-sm mono" value="cargo fmt --all" aria-label="Pre-run hook" /><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="hook-row"><span class="hook-when">post-run</span><input class="input input-sm mono" value="cargo test --workspace --quiet" aria-label="Post-run hook" /><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="hook-row"><span class="hook-when">on-approval</span><input class="input input-sm mono" value="git diff --stat" aria-label="On-approval hook" /><label class="switch"><input type="checkbox" /><span></span></label></div>
+                    <div class="hook-row"><span class="hook-when">on-error</span><input class="input input-sm mono" value="" placeholder="no hook configured" aria-label="On-error hook" /><label class="switch"><input type="checkbox" /><span></span></label></div>
+                  </section>
+
+                  <section class="settings-card" id="set-i18n">
+                    <header class="settings-card-head"><div><h2>Language</h2><p>UI strings ship in English and Russian.</p></div></header>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Interface language</strong><small>Also available from the reviewer bar in these mockups</small></div><select class="input input-sm" id="settingsLang"><option value="en">English</option><option value="ru">Русский</option></select></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Date &amp; number format</strong><small>Follows the language by default</small></div><select class="input input-sm"><option>Auto</option><option>2026-12-18</option><option>18.12.2026</option></select></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Agent output language</strong><small>Language the swarm writes prose in</small></div><select class="input input-sm"><option>Match the task</option><option>English</option><option>Русский</option></select></div>
+                  </section>
+
+                  <section class="settings-card" id="set-theme">
+                    <header class="settings-card-head"><div><h2>Theme</h2><p>Dark by default, light and system available.</p></div></header>
+                    <div class="theme-cards" id="themeCards">
+                      <button type="button" class="theme-card is-active" data-theme-opt="dark"><span class="theme-swatch swatch-dark"></span><span>Dark</span><svg class="ic"><use href="#i-check"/></svg></button>
+                      <button type="button" class="theme-card" data-theme-opt="light"><span class="theme-swatch swatch-light"></span><span>Light</span><svg class="ic"><use href="#i-check"/></svg></button>
+                      <button type="button" class="theme-card" data-theme-opt="system"><span class="theme-swatch swatch-system"></span><span>System</span><svg class="ic"><use href="#i-check"/></svg></button>
+                    </div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Compact density</strong><small>Denser tables and cards</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Reduce motion</strong><small>Respects the OS setting by default</small></div><label class="switch"><input type="checkbox" /><span></span></label></div>
+                  </section>
+
+                  <section class="settings-card" id="set-hotkeys">
+                    <header class="settings-card-head"><div><h2>Hotkeys</h2><p>Keyboard-first by default.</p></div><span class="badge badge-quiet">defaults</span></header>
+                    <div class="hotkey-grid">
+                      <div class="hotkey-row"><span>Command palette</span><kbd>Ctrl K</kbd></div>
+                      <div class="hotkey-row"><span>Send task</span><kbd>Ctrl ↵</kbd></div>
+                      <div class="hotkey-row"><span>Approve</span><kbd>A</kbd></div>
+                      <div class="hotkey-row"><span>Deny</span><kbd>D</kbd></div>
+                      <div class="hotkey-row"><span>Allow for session</span><kbd>S</kbd></div>
+                      <div class="hotkey-row"><span>Toggle sidebar</span><kbd>Ctrl B</kbd></div>
+                      <div class="hotkey-row"><span>Focus search</span><kbd>/</kbd></div>
+                      <div class="hotkey-row"><span>Close dialog</span><kbd>Esc</kbd></div>
+                    </div>
+                  </section>
+
+                  <section class="settings-card" id="set-notify">
+                    <header class="settings-card-head"><div><h2>Notifications</h2><p>Local desktop notifications only.</p></div></header>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Approval needed</strong><small>When an agent is blocked on you</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Task failed</strong><small>Provider error or verification failure</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Budget warning</strong><small>At the configured threshold</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Swarm finished</strong><small>All agents in a thread are idle</small></div><label class="switch"><input type="checkbox" /><span></span></label></div>
+                  </section>
+
+                  <section class="settings-card" id="set-storage">
+                    <header class="settings-card-head"><div><h2>Storage</h2><p>Everything is local. No telemetry.</p></div></header>
+                    <div class="storage-path"><svg class="ic"><use href="#i-database"/></svg><span class="mono">C:\Users\aleksey.sazonov\AppData\Local\hiveroute\hive.db</span><span class="badge badge-quiet">SQLite · WAL</span></div>
+                    <div class="storage-metrics">
+                      <div><span>Database</span><strong>184 MB</strong></div>
+                      <div><span>Artifacts</span><strong>1.2 GB</strong></div>
+                      <div><span>Migrations</span><strong>17 applied</strong></div>
+                      <div><span>Retention</span><strong>30 days</strong></div>
+                    </div>
+                    <div class="settings-row"><div class="settings-row-main"><strong>Retention</strong><small>Older runs and artifacts are pruned</small></div><select class="input input-sm"><option>30 days</option><option>90 days</option><option>Keep forever</option></select></div>
+                    <div class="storage-actions">
+                      <button type="button" class="btn btn-sm" id="vacuumBtn"><svg class="ic"><use href="#i-database"/></svg> Vacuum database</button>
+                      <button type="button" class="btn btn-sm" id="exportBtn"><svg class="ic"><use href="#i-download"/></svg> Export data</button>
+                      <button type="button" class="btn btn-sm btn-ghost" id="importBtn"><svg class="ic"><use href="#i-upload"/></svg> Import</button>
+                    </div>
+                  </section>
+
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ======================= STATISTICS ======================= -->
+          <section class="screen page-screen" data-screen="stats">
+            <div class="page">
+              <header class="pagehead">
+                <div class="pagehead-title"><h1 data-i18n="statisticsTitle">Statistics</h1><span class="muted" id="statsRangeLabel">Last 30 days</span></div>
+                <div class="pagehead-actions">
+                  <div class="seg seg-sm" id="statsRange" role="group" aria-label="Range">
+                    <button type="button" data-range="7d">7d</button>
+                    <button type="button" data-range="30d" class="is-active">30d</button>
+                    <button type="button" data-range="90d">90d</button>
+                  </div>
+                  <select class="input input-sm" aria-label="Provider filter"><option>All providers</option><option>Codex</option><option>OpenCode</option><option>Local</option></select>
+                  <select class="input input-sm" aria-label="Task type filter"><option>All task types</option><option>Bug fix</option><option>Feature</option><option>Docs</option><option>Refactor</option></select>
+                  <button type="button" class="btn btn-sm" id="statsExport"><svg class="ic"><use href="#i-download"/></svg> Export</button>
+                </div>
+              </header>
+
+              <div class="kpi-grid">
+                <div class="kpi"><span class="kpi-label">Success rate</span><strong class="kpi-value">87.4%</strong><span class="kpi-delta up">↑ 3.1 pts</span><div class="sparkline spark-ok"><span style="height:40%"></span><span style="height:52%"></span><span style="height:48%"></span><span style="height:64%"></span><span style="height:58%"></span><span style="height:72%"></span><span style="height:80%"></span><span style="height:76%"></span><span style="height:88%"></span><span style="height:84%"></span><span style="height:92%"></span><span style="height:96%"></span></div></div>
+                <div class="kpi"><span class="kpi-label">Avg cost / task</span><strong class="kpi-value">2.4%</strong><span class="kpi-delta down">↓ 0.6 pts</span><div class="sparkline"><span style="height:72%"></span><span style="height:68%"></span><span style="height:76%"></span><span style="height:60%"></span><span style="height:64%"></span><span style="height:52%"></span><span style="height:56%"></span><span style="height:48%"></span><span style="height:44%"></span><span style="height:46%"></span><span style="height:38%"></span><span style="height:36%"></span></div></div>
+                <div class="kpi"><span class="kpi-label">p50 latency</span><strong class="kpi-value">1m 42s</strong><span class="kpi-delta">± 0s</span><div class="sparkline"><span style="height:50%"></span><span style="height:44%"></span><span style="height:56%"></span><span style="height:48%"></span><span style="height:52%"></span><span style="height:40%"></span><span style="height:46%"></span><span style="height:42%"></span><span style="height:48%"></span><span style="height:44%"></span><span style="height:46%"></span><span style="height:42%"></span></div></div>
+                <div class="kpi"><span class="kpi-label">Escalations</span><strong class="kpi-value">11.2%</strong><span class="kpi-delta warn">↑ 1.4 pts</span><div class="sparkline spark-warn"><span style="height:30%"></span><span style="height:34%"></span><span style="height:28%"></span><span style="height:42%"></span><span style="height:38%"></span><span style="height:46%"></span><span style="height:44%"></span><span style="height:52%"></span><span style="height:48%"></span><span style="height:56%"></span><span style="height:54%"></span><span style="height:58%"></span></div></div>
+              </div>
+
+              <div class="stats-two-col">
+                <section class="chart-card">
+                  <header class="chart-head"><div><h2>Limit spend trend</h2><p>Weekly and 5-hour windows over the selected range</p></div><div class="chart-legend"><span><i class="legend-line line-weekly"></i>Weekly</span><span><i class="legend-line line-5h"></i>5-hour</span></div></header>
+                  <svg class="chart" viewBox="0 0 720 210" role="img" aria-label="Limit spend trend over 12 points">
+                    <g class="chart-grid">
+                      <line x1="40" y1="170" x2="700" y2="170"/><line x1="40" y1="132.5" x2="700" y2="132.5"/><line x1="40" y1="95" x2="700" y2="95"/><line x1="40" y1="57.5" x2="700" y2="57.5"/><line x1="40" y1="20" x2="700" y2="20"/>
+                    </g>
+                    <g class="chart-ylabels"><text x="8" y="174">0%</text><text x="8" y="136">25%</text><text x="8" y="99">50%</text><text x="8" y="61">75%</text><text x="8" y="24">100%</text></g>
+                    <polygon class="chart-area" points="40,142 100,136.4 160,133.6 220,128 280,123.8 340,116.8 400,112.6 460,107 520,100 580,94.4 640,88.8 700,84.6 700,170 40,170"/>
+                    <polyline class="chart-line line-weekly" points="40,142 100,136.4 160,133.6 220,128 280,123.8 340,116.8 400,112.6 460,107 520,100 580,94.4 640,88.8 700,84.6"/>
+                    <polyline class="chart-line line-5h" points="40,153.2 100,144.8 160,149 220,130.8 280,122.4 340,128 400,111.2 460,116.8 520,97.2 580,102.8 640,84.6 700,88.8"/>
+                    <g class="chart-dots"><circle class="dot-weekly" cx="700" cy="84.6" r="3.5"/><circle class="dot-5h" cx="700" cy="88.8" r="3.5"/></g>
+                    <g class="chart-xlabels"><text x="40" y="196">Nov 18</text><text x="160" y="196">Nov 24</text><text x="280" y="196">Nov 30</text><text x="400" y="196">Dec 6</text><text x="520" y="196">Dec 12</text><text x="640" y="196">Dec 18</text></g>
+                  </svg>
+                </section>
+
+                <section class="savings-card">
+                  <span class="savings-eyebrow">Savings vs always-high</span>
+                  <strong class="savings-value">−38%</strong>
+                  <span class="savings-sub">cost per successful task</span>
+                  <div class="savings-bars">
+                    <div class="savings-bar"><span>Always high</span><div class="meter"><span style="width:100%"></span></div><b>100%</b></div>
+                    <div class="savings-bar"><span>HiveRoute</span><div class="meter meter-ok"><span style="width:62%"></span></div><b>62%</b></div>
+                  </div>
+                  <p class="savings-note"><svg class="ic"><use href="#i-info"/></svg> Measured on <strong>18 of 25 tasks</strong> with a high-tier baseline. Coverage 72%; 7 tasks excluded (no baseline). 95% CI ±4.2%.</p>
+                  <div class="savings-foot"><span class="badge badge-ok">Honest coverage</span><button type="button" class="linklike" id="savingsWhy">How is this measured?</button></div>
+                </section>
+              </div>
+
+              <section class="table-card">
+                <header class="chart-head"><div><h2>Success &amp; cost by model × task type</h2><p>Only decisions with a recorded outcome</p></div><span class="badge badge-quiet">142 runs</span></header>
+                <div class="table-scroll">
+                  <table class="data-table stats-table">
+                    <thead><tr><th>Model</th><th>Task type</th><th>Tier</th><th class="num">Runs</th><th>Success</th><th class="num">Avg cost</th><th class="num">p50</th></tr></thead>
+                    <tbody>
+                      <tr><td><span class="mono">codex-large</span></td><td>Bug fix</td><td><span class="tier tier-l">L</span></td><td class="num">34</td><td><span class="success-cell"><span class="meter"><span style="width:91%"></span></span>91%</span></td><td class="num">3.8%</td><td class="num">2m 04s</td></tr>
+                      <tr><td><span class="mono">codex-large</span></td><td>Refactor</td><td><span class="tier tier-l">L</span></td><td class="num">21</td><td><span class="success-cell"><span class="meter"><span style="width:86%"></span></span>86%</span></td><td class="num">4.4%</td><td class="num">2m 41s</td></tr>
+                      <tr><td><span class="mono">codex-small</span></td><td>Bug fix</td><td><span class="tier tier-m">M</span></td><td class="num">38</td><td><span class="success-cell"><span class="meter"><span style="width:82%"></span></span>82%</span></td><td class="num">1.9%</td><td class="num">1m 12s</td></tr>
+                      <tr><td><span class="mono">codex-small</span></td><td>Docs</td><td><span class="tier tier-m">M</span></td><td class="num">17</td><td><span class="success-cell"><span class="meter"><span style="width:94%"></span></span>94%</span></td><td class="num">0.8%</td><td class="num">38s</td></tr>
+                      <tr><td><span class="mono">local-fast</span></td><td>Docs</td><td><span class="tier tier-s">S</span></td><td class="num">19</td><td><span class="success-cell"><span class="meter"><span style="width:89%"></span></span>89%</span></td><td class="num">0.1%</td><td class="num">22s</td></tr>
+                      <tr><td><span class="mono">fallback-1</span></td><td>Feature</td><td><span class="tier tier-m">M</span></td><td class="num">13</td><td><span class="success-cell"><span class="meter meter-warn"><span style="width:69%"></span></span>69%</span></td><td class="num">1.4%</td><td class="num">1m 58s</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <!-- ======================= ROUTER DECISIONS ======================= -->
+          <section class="screen page-screen" data-screen="router">
+            <div class="page">
+              <header class="pagehead">
+                <div class="pagehead-title"><h1 data-i18n="routerTitle">Router decisions</h1><span class="muted">Every decision is explainable and stored locally</span></div>
+                <div class="pagehead-actions">
+                  <button type="button" class="btn btn-sm btn-ghost" id="routerExport"><svg class="ic"><use href="#i-download"/></svg> Export trace</button>
+                </div>
+              </header>
+
+              <div class="toolbar">
+                <div class="seg seg-sm" id="decisionFilter" role="group" aria-label="Decision filter">
+                  <button type="button" data-decision="all" class="is-active">All <span class="chip-num" id="decisionAllCount">6</span></button>
+                  <button type="button" data-decision="erroneous">Erroneous <span class="chip-num" id="decisionErrCount">1</span></button>
+                  <button type="button" data-decision="escalated">Escalated</button>
+                  <button type="button" data-decision="fallback">Fallback</button>
+                </div>
+                <span class="toolbar-hint"><svg class="ic"><use href="#i-route"/></svg> Pure function · policy v7 · seed 42</span>
+              </div>
+
+              <div class="table-card">
+                <div class="table-scroll">
+                  <table class="data-table decision-table" id="decisionTable">
+                    <thead><tr><th>Time</th><th>Task</th><th>Chosen</th><th>Tier</th><th>Reason</th><th>Outcome</th><th class="num">Cost</th><th></th></tr></thead>
+                    <tbody>
+                      <tr class="decision-row" data-outcome="success" data-erroneous="false">
+                        <td class="mono muted">09:41</td><td>Fix flaky router test</td><td><span class="mono">codex-large</span></td><td><span class="tier tier-l">L</span></td><td class="reason-cell">tests present · high ambiguity</td><td><span class="outcome outcome-ok">success</span></td><td class="num">3.2%</td>
+                        <td><button type="button" class="why-toggle" data-why aria-expanded="false">Why? <svg class="ic"><use href="#i-chevron-down"/></svg></button></td>
+                      </tr>
+                      <tr class="why-row" hidden><td colspan="8">
+                        <div class="why-grid">
+                          <div class="why-block"><h4>Rules fired</h4><ul class="why-rules"><li><span class="rule-add">+0.20</span> tests present → quality weight</li><li><span class="rule-add">+0.12</span> ambiguity high → tier ≥ M</li><li><span class="rule-sub">−0.08</span> weekly headroom 39% → cost pressure</li></ul></div>
+                          <div class="why-block"><h4>Weights</h4><div class="factor"><span>Quality</span><div class="meter"><span style="width:78%"></span></div><b>0.42</b></div><div class="factor"><span>Cost</span><div class="meter"><span style="width:46%"></span></div><b>0.26</b></div><div class="factor"><span>Latency</span><div class="meter"><span style="width:34%"></span></div><b>0.18</b></div><div class="factor"><span>Limit headroom</span><div class="meter"><span style="width:28%"></span></div><b>0.14</b></div></div>
+                          <div class="why-block"><h4>Threshold</h4><div class="why-threshold"><span>Minimum score</span><strong>0.55</strong></div><div class="why-threshold"><span>Chosen score</span><strong class="ok-text">0.78</strong></div><div class="why-threshold"><span>Estimated cost</span><strong>2.6–4.1%</strong></div></div>
+                          <div class="why-block why-block-wide"><h4>Alternatives considered</h4>
+                            <div class="alt"><span class="mono">codex-large</span><span class="tier tier-l">L</span><span class="alt-score">0.78</span><span class="alt-cost">3.2%</span><span class="alt-why chosen">chosen</span></div>
+                            <div class="alt"><span class="mono">codex-small</span><span class="tier tier-m">M</span><span class="alt-score">0.71</span><span class="alt-cost">1.9%</span><span class="alt-why">lower quality for ambiguity</span></div>
+                            <div class="alt"><span class="mono">local-fast</span><span class="tier tier-s">S</span><span class="alt-score">0.52</span><span class="alt-cost">0.1%</span><span class="alt-why">below threshold</span></div>
+                          </div>
+                        </div>
+                        <div class="why-foot"><span><svg class="ic"><use href="#i-clock"/></svg> Decided in 4 ms · seed 42</span><button type="button" class="btn btn-xs btn-ghost" data-mark-wrong><svg class="ic"><use href="#i-alert-triangle"/></svg> Mark as wrong</button></div>
+                      </td></tr>
+
+                      <tr class="decision-row" data-outcome="escalated" data-erroneous="false">
+                        <td class="mono muted">09:38</td><td>Merge queue retry storm</td><td><span class="mono">codex-small</span></td><td><span class="tier tier-m">M</span></td><td class="reason-cell">low risk · 1 file</td><td><span class="outcome outcome-warn">escalated</span></td><td class="num">2.1%</td>
+                        <td><button type="button" class="why-toggle" data-why aria-expanded="false">Why? <svg class="ic"><use href="#i-chevron-down"/></svg></button></td>
+                      </tr>
+                      <tr class="why-row" hidden><td colspan="8">
+                        <div class="why-grid">
+                          <div class="why-block"><h4>Rules fired</h4><ul class="why-rules"><li><span class="rule-add">+0.10</span> single file scope</li><li><span class="rule-sub">−0.15</span> test failure history → escalate</li></ul></div>
+                          <div class="why-block"><h4>Weights</h4><div class="factor"><span>Quality</span><div class="meter"><span style="width:60%"></span></div><b>0.36</b></div><div class="factor"><span>Cost</span><div class="meter"><span style="width:58%"></span></div><b>0.34</b></div><div class="factor"><span>Latency</span><div class="meter"><span style="width:40%"></span></div><b>0.20</b></div><div class="factor"><span>Limit headroom</span><div class="meter"><span style="width:18%"></span></div><b>0.10</b></div></div>
+                          <div class="why-block"><h4>Threshold</h4><div class="why-threshold"><span>Minimum score</span><strong>0.55</strong></div><div class="why-threshold"><span>Chosen score</span><strong class="ok-text">0.63</strong></div><div class="why-threshold"><span>Estimated cost</span><strong>1.4–2.8%</strong></div></div>
+                          <div class="why-block why-block-wide"><h4>Alternatives considered</h4>
+                            <div class="alt"><span class="mono">codex-small</span><span class="tier tier-m">M</span><span class="alt-score">0.63</span><span class="alt-cost">2.1%</span><span class="alt-why chosen">chosen</span></div>
+                            <div class="alt"><span class="mono">local-fast</span><span class="tier tier-s">S</span><span class="alt-score">0.58</span><span class="alt-cost">0.1%</span><span class="alt-why">no test runner capability</span></div>
+                          </div>
+                        </div>
+                        <div class="why-foot"><span><svg class="ic"><use href="#i-clock"/></svg> Decided in 2 ms · seed 42</span><button type="button" class="btn btn-xs btn-ghost" data-mark-wrong><svg class="ic"><use href="#i-alert-triangle"/></svg> Mark as wrong</button></div>
+                      </td></tr>
+
+                      <tr class="decision-row" data-outcome="fallback" data-erroneous="false">
+                        <td class="mono muted">09:31</td><td>Provider fallback audit</td><td><span class="mono">fallback-1</span></td><td><span class="tier tier-m">M</span></td><td class="reason-cell">codex weekly 61% · reserve ok</td><td><span class="outcome outcome-ok">success</span></td><td class="num">1.8%</td>
+                        <td><button type="button" class="why-toggle" data-why aria-expanded="false">Why? <svg class="ic"><use href="#i-chevron-down"/></svg></button></td>
+                      </tr>
+                      <tr class="why-row" hidden><td colspan="8">
+                        <div class="why-grid">
+                          <div class="why-block"><h4>Rules fired</h4><ul class="why-rules"><li><span class="rule-add">+0.18</span> primary provider above soft cap</li><li><span class="rule-add">+0.10</span> fallback healthy (120 ms)</li><li><span class="rule-sub">−0.04</span> context handoff cost</li></ul></div>
+                          <div class="why-block"><h4>Weights</h4><div class="factor"><span>Quality</span><div class="meter"><span style="width:44%"></span></div><b>0.30</b></div><div class="factor"><span>Cost</span><div class="meter"><span style="width:52%"></span></div><b>0.30</b></div><div class="factor"><span>Latency</span><div class="meter"><span style="width:38%"></span></div><b>0.18</b></div><div class="factor"><span>Limit headroom</span><div class="meter"><span style="width:64%"></span></div><b>0.22</b></div></div>
+                          <div class="why-block"><h4>Threshold</h4><div class="why-threshold"><span>Minimum score</span><strong>0.55</strong></div><div class="why-threshold"><span>Chosen score</span><strong class="ok-text">0.69</strong></div><div class="why-threshold"><span>Estimated cost</span><strong>1.2–2.4%</strong></div></div>
+                          <div class="why-block why-block-wide"><h4>Alternatives considered</h4>
+                            <div class="alt"><span class="mono">codex-large</span><span class="tier tier-l">L</span><span class="alt-score">0.66</span><span class="alt-cost">4.2%</span><span class="alt-why">soft cap reached</span></div>
+                            <div class="alt"><span class="mono">fallback-1</span><span class="tier tier-m">M</span><span class="alt-score">0.69</span><span class="alt-cost">1.8%</span><span class="alt-why chosen">chosen</span></div>
+                          </div>
+                        </div>
+                        <div class="why-foot"><span><svg class="ic"><use href="#i-clock"/></svg> Decided in 3 ms · seed 42</span><button type="button" class="btn btn-xs btn-ghost" data-mark-wrong><svg class="ic"><use href="#i-alert-triangle"/></svg> Mark as wrong</button></div>
+                      </td></tr>
+
+                      <tr class="decision-row" data-outcome="success" data-erroneous="false">
+                        <td class="mono muted">09:22</td><td>Docs: security model</td><td><span class="mono">local-fast</span></td><td><span class="tier tier-s">S</span></td><td class="reason-cell">docs only · offline ok</td><td><span class="outcome outcome-ok">success</span></td><td class="num">0.0%</td>
+                        <td><button type="button" class="why-toggle" data-why aria-expanded="false">Why? <svg class="ic"><use href="#i-chevron-down"/></svg></button></td>
+                      </tr>
+                      <tr class="why-row" hidden><td colspan="8">
+                        <div class="why-grid">
+                          <div class="why-block"><h4>Rules fired</h4><ul class="why-rules"><li><span class="rule-add">+0.22</span> docs-only task → local eligible</li><li><span class="rule-add">+0.14</span> no network needed</li></ul></div>
+                          <div class="why-block"><h4>Weights</h4><div class="factor"><span>Quality</span><div class="meter"><span style="width:28%"></span></div><b>0.20</b></div><div class="factor"><span>Cost</span><div class="meter"><span style="width:82%"></span></div><b>0.46</b></div><div class="factor"><span>Latency</span><div class="meter"><span style="width:56%"></span></div><b>0.24</b></div><div class="factor"><span>Limit headroom</span><div class="meter"><span style="width:22%"></span></div><b>0.10</b></div></div>
+                          <div class="why-block"><h4>Threshold</h4><div class="why-threshold"><span>Minimum score</span><strong>0.55</strong></div><div class="why-threshold"><span>Chosen score</span><strong class="ok-text">0.74</strong></div><div class="why-threshold"><span>Estimated cost</span><strong>0.0–0.1%</strong></div></div>
+                          <div class="why-block why-block-wide"><h4>Alternatives considered</h4>
+                            <div class="alt"><span class="mono">local-fast</span><span class="tier tier-s">S</span><span class="alt-score">0.74</span><span class="alt-cost">0.0%</span><span class="alt-why chosen">chosen</span></div>
+                            <div class="alt"><span class="mono">codex-small</span><span class="tier tier-m">M</span><span class="alt-score">0.62</span><span class="alt-cost">0.8%</span><span class="alt-why">unnecessary spend</span></div>
+                          </div>
+                        </div>
+                        <div class="why-foot"><span><svg class="ic"><use href="#i-clock"/></svg> Decided in 1 ms · seed 42</span><button type="button" class="btn btn-xs btn-ghost" data-mark-wrong><svg class="ic"><use href="#i-alert-triangle"/></svg> Mark as wrong</button></div>
+                      </td></tr>
+
+                      <tr class="decision-row is-wrong" data-outcome="failed" data-erroneous="true">
+                        <td class="mono muted">09:12</td><td>Local classifier eval</td><td><span class="mono">codex-small</span></td><td><span class="tier tier-s">S</span></td><td class="reason-cell">benchmark task</td><td><span class="outcome outcome-err">failed</span></td><td class="num">0.9%</td>
+                        <td><button type="button" class="why-toggle" data-why aria-expanded="false">Why? <svg class="ic"><use href="#i-chevron-down"/></svg></button></td>
+                      </tr>
+                      <tr class="why-row" hidden><td colspan="8">
+                        <div class="why-grid">
+                          <div class="why-block"><h4>Rules fired</h4><ul class="why-rules"><li><span class="rule-add">+0.08</span> eval harness present</li><li><span class="rule-sub">−0.20</span> classifier confidence 0.41 → below floor</li></ul></div>
+                          <div class="why-block"><h4>Weights</h4><div class="factor"><span>Quality</span><div class="meter"><span style="width:34%"></span></div><b>0.24</b></div><div class="factor"><span>Cost</span><div class="meter"><span style="width:70%"></span></div><b>0.40</b></div><div class="factor"><span>Latency</span><div class="meter"><span style="width:44%"></span></div><b>0.20</b></div><div class="factor"><span>Limit headroom</span><div class="meter"><span style="width:26%"></span></div><b>0.16</b></div></div>
+                          <div class="why-block"><h4>Threshold</h4><div class="why-threshold"><span>Minimum score</span><strong>0.55</strong></div><div class="why-threshold"><span>Chosen score</span><strong class="err-text">0.49</strong></div><div class="why-threshold"><span>Estimated cost</span><strong>0.6–1.2%</strong></div></div>
+                          <div class="why-block why-block-wide"><h4>Alternatives considered</h4>
+                            <div class="alt"><span class="mono">codex-small</span><span class="tier tier-s">S</span><span class="alt-score">0.49</span><span class="alt-cost">0.9%</span><span class="alt-why">chosen below threshold (bug)</span></div>
+                            <div class="alt"><span class="mono">local-fast</span><span class="tier tier-s">S</span><span class="alt-score">0.57</span><span class="alt-cost">0.0%</span><span class="alt-why">would have passed</span></div>
+                          </div>
+                        </div>
+                        <div class="why-foot"><span><svg class="ic"><use href="#i-clock"/></svg> Decided in 2 ms · seed 42</span><button type="button" class="btn btn-xs btn-ghost" data-mark-wrong><svg class="ic"><use href="#i-alert-triangle"/></svg> Mark as wrong</button></div>
+                      </td></tr>
+
+                      <tr class="decision-row" data-outcome="success" data-erroneous="false">
+                        <td class="mono muted">08:58</td><td>Rate limiter refactor</td><td><span class="mono">codex-large</span></td><td><span class="tier tier-l">L</span></td><td class="reason-cell">security sensitive · network code</td><td><span class="outcome outcome-ok">success</span></td><td class="num">4.1%</td>
+                        <td><button type="button" class="why-toggle" data-why aria-expanded="false">Why? <svg class="ic"><use href="#i-chevron-down"/></svg></button></td>
+                      </tr>
+                      <tr class="why-row" hidden><td colspan="8">
+                        <div class="why-grid">
+                          <div class="why-block"><h4>Rules fired</h4><ul class="why-rules"><li><span class="rule-add">+0.30</span> security-sensitive path</li><li><span class="rule-add">+0.16</span> concurrency + network</li><li><span class="rule-sub">−0.05</span> weekly headroom 39%</li></ul></div>
+                          <div class="why-block"><h4>Weights</h4><div class="factor"><span>Quality</span><div class="meter"><span style="width:92%"></span></div><b>0.52</b></div><div class="factor"><span>Cost</span><div class="meter"><span style="width:22%"></span></div><b>0.14</b></div><div class="factor"><span>Latency</span><div class="meter"><span style="width:26%"></span></div><b>0.14</b></div><div class="factor"><span>Limit headroom</span><div class="meter"><span style="width:34%"></span></div><b>0.20</b></div></div>
+                          <div class="why-block"><h4>Threshold</h4><div class="why-threshold"><span>Minimum score</span><strong>0.55</strong></div><div class="why-threshold"><span>Chosen score</span><strong class="ok-text">0.91</strong></div><div class="why-threshold"><span>Estimated cost</span><strong>3.4–5.2%</strong></div></div>
+                          <div class="why-block why-block-wide"><h4>Alternatives considered</h4>
+                            <div class="alt"><span class="mono">codex-large</span><span class="tier tier-l">L</span><span class="alt-score">0.91</span><span class="alt-cost">4.1%</span><span class="alt-why chosen">chosen</span></div>
+                            <div class="alt"><span class="mono">codex-small</span><span class="tier tier-m">M</span><span class="alt-score">0.74</span><span class="alt-cost">1.9%</span><span class="alt-why">security floor is L</span></div>
+                          </div>
+                        </div>
+                        <div class="why-foot"><span><svg class="ic"><use href="#i-clock"/></svg> Decided in 5 ms · seed 42</span><button type="button" class="btn btn-xs btn-ghost" data-mark-wrong><svg class="ic"><use href="#i-alert-triangle"/></svg> Mark as wrong</button></div>
+                      </td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="table-empty" id="decisionEmpty" hidden><svg class="ic"><use href="#i-route"/></svg><span>No decisions match this filter.</span></div>
+              </div>
+
+              <div class="router-foot-note"><svg class="ic"><use href="#i-info"/></svg><span>“Mark as wrong” records feedback locally. It never changes a past decision; it tunes future weights after enough samples.</span></div>
+            </div>
+          </section>
+
+          <!-- ======================= DIAGNOSTICS ======================= -->
+          <section class="screen page-screen" data-screen="diagnostics">
+            <div class="page">
+              <header class="pagehead">
+                <div class="pagehead-title"><h1 data-i18n="diagnosticsTitle">Diagnostics</h1><span class="muted" id="doctorTimestamp">Last run today 09:44 · 6 passed · 1 warning</span></div>
+                <div class="pagehead-actions">
+                  <button type="button" class="btn btn-sm" id="runDoctorBtn"><svg class="ic"><use href="#i-activity"/></svg> Run doctor</button>
+                  <button type="button" class="btn btn-sm btn-primary" id="copyReportBtn"><svg class="ic"><use href="#i-copy"/></svg> Copy report (no secrets)</button>
+                </div>
+              </header>
+
+              <div class="doctor-grid" id="doctorGrid">
+                <div class="doctor-check" data-check="Rust toolchain"><span class="doctor-ic ok"><svg class="ic"><use href="#i-check"/></svg></span><div><strong>Rust toolchain</strong><small>cargo 1.99.1 · MSVC target</small></div><span class="badge badge-ok">pass</span></div>
+                <div class="doctor-check" data-check="Codex app-server"><span class="doctor-ic ok"><svg class="ic"><use href="#i-check"/></svg></span><div><strong>Codex app-server</strong><small>0.174.0 · handshake 84 ms</small></div><span class="badge badge-ok">pass</span></div>
+                <div class="doctor-check" data-check="SQLite database"><span class="doctor-ic ok"><svg class="ic"><use href="#i-check"/></svg></span><div><strong>SQLite database</strong><small>184 MB · WAL · 17 migrations</small></div><span class="badge badge-ok">pass</span></div>
+                <div class="doctor-check" data-check="Git repository"><span class="doctor-ic ok"><svg class="ic"><use href="#i-check"/></svg></span><div><strong>Git repository</strong><small>main · 2 modified files</small></div><span class="badge badge-ok">pass</span></div>
+                <div class="doctor-check" data-check="Credential store"><span class="doctor-ic ok"><svg class="ic"><use href="#i-check"/></svg></span><div><strong>Credential store</strong><small>Windows Credential Manager available</small></div><span class="badge badge-ok">pass</span></div>
+                <div class="doctor-check" data-check="Provider health"><span class="doctor-ic warn"><svg class="ic"><use href="#i-alert-triangle"/></svg></span><div><strong>Provider health</strong><small>OpenCode latency 840 ms (slow)</small></div><span class="badge badge-warn">warning</span></div>
+                <div class="doctor-check" data-check="Local classifier"><span class="doctor-ic ok"><svg class="ic"><use href="#i-check"/></svg></span><div><strong>Local classifier</strong><small>local-fast · 128 tok/s</small></div><span class="badge badge-ok">pass</span></div>
+                <div class="doctor-check" data-check="Network policy"><span class="doctor-ic ok"><svg class="ic"><use href="#i-check"/></svg></span><div><strong>Network policy</strong><small>3 hosts allowed · deny by default</small></div><span class="badge badge-ok">pass</span></div>
+              </div>
+
+              <div class="diag-two-col">
+                <section class="table-card">
+                  <header class="chart-head"><div><h2>Versions &amp; paths</h2><p>Resolved on this machine</p></div><button type="button" class="icon-btn" id="copyPathsBtn" aria-label="Copy paths" title="Copy paths"><svg class="ic"><use href="#i-copy"/></svg></button></header>
+                  <div class="kv-table">
+                    <div class="kv-row"><span>hiveroute</span><span class="mono">0.1.0 · C:\ProjectC\HiveRoute</span></div>
+                    <div class="kv-row"><span>codex-cli</span><span class="mono">0.174.0 · AppData\Roaming\npm\codex.cmd</span></div>
+                    <div class="kv-row"><span>rustc</span><span class="mono">1.99.1 · x86_64-pc-windows-msvc</span></div>
+                    <div class="kv-row"><span>node</span><span class="mono">v24.16.0</span></div>
+                    <div class="kv-row"><span>pnpm</span><span class="mono">9.15.9</span></div>
+                    <div class="kv-row"><span>git</span><span class="mono">2.54.0.windows.1</span></div>
+                    <div class="kv-row"><span>database</span><span class="mono">AppData\Local\hiveroute\hive.db</span></div>
+                  </div>
+                </section>
+
+                <section class="table-card">
+                  <header class="chart-head"><div><h2>Provider health</h2><p>Live probe · timeout 2s</p></div><span class="badge badge-ok">2 of 3 healthy</span></header>
+                  <div class="health-list">
+                    <div class="health-row"><span class="dot dot-ok"></span><div><strong>Codex</strong><small>subscription · app-server</small></div><span class="health-latency mono">84 ms</span><span class="badge badge-ok">ok</span></div>
+                    <div class="health-row"><span class="dot dot-wait"></span><div><strong>OpenCode</strong><small>fallback · OpenAI-compatible</small></div><span class="health-latency mono">840 ms</span><span class="badge badge-warn">slow</span></div>
+                    <div class="health-row"><span class="dot dot-ok"></span><div><strong>Local</strong><small>3 models · offline</small></div><span class="health-latency mono">12 ms</span><span class="badge badge-ok">ok</span></div>
+                  </div>
+                  <div class="health-foot"><span><svg class="ic"><use href="#i-shield"/></svg> Probes never include credentials in the report.</span></div>
+                </section>
+              </div>
+
+              <div class="metric-grid">
+                <div class="metric"><span>Error rate · 24h</span><strong>1.8%</strong><small class="metric-ok">↓ 0.4 pts</small></div>
+                <div class="metric"><span>Uptime · session</span><strong>4h 12m</strong><small>since 05:32</small></div>
+                <div class="metric"><span>Decision latency</span><strong>3 ms</strong><small>p50 · pure router</small></div>
+                <div class="metric"><span>Background queue</span><strong>0</strong><small class="metric-ok">idle</small></div>
+              </div>
+
+              <div class="diag-note"><svg class="ic"><use href="#i-lock"/></svg><span>The report contains versions, paths, check results and metrics. It excludes API keys, tokens, prompts and file contents.</span></div>
+            </div>
+          </section>
+
+        </main>
+
+        <!-- right panel -->
+        <aside class="rightpanel" id="rightpanel">
+          <div class="rp-head">
+            <div class="rp-tabs" role="tablist" aria-label="Workspace panels">
+              <button type="button" class="rp-tab is-active" data-rp="diff" role="tab" aria-selected="true">Diff <span class="rp-badge">3</span></button>
+              <button type="button" class="rp-tab" data-rp="approvals" role="tab" aria-selected="false">Approvals <span class="rp-badge rp-badge-wait">3</span></button>
+              <button type="button" class="rp-tab" data-rp="terminal" role="tab" aria-selected="false">Terminal</button>
+              <button type="button" class="rp-tab" data-rp="router" role="tab" aria-selected="false">Router notes</button>
+              <button type="button" class="rp-tab" data-rp="context" role="tab" aria-selected="false">Context</button>
+              <button type="button" class="rp-tab" data-rp="memory" role="tab" aria-selected="false">Project memory</button>
+              <button type="button" class="rp-tab" data-rp="artifacts" role="tab" aria-selected="false">Artifacts</button>
+            </div>
+            <button type="button" class="icon-btn rp-close" id="rpClose" aria-label="Close panel"><svg class="ic"><use href="#i-x"/></svg></button>
+          </div>
+
+          <div class="rp-body">
+            <div class="rp-pane is-active" data-rp-pane="diff">
+              <div class="rp-filebar"><span class="mono">crates/core/src/merge.rs</span><span class="diff-stat"><span class="add">+18</span><span class="del">−6</span></span></div>
+              <div class="diff">
+                <div class="diff-hunk">@@ -142,7 +142,9 @@ fn retry_claim(&amp;mut self, id: ClaimId)</div>
+                <div class="diff-line"><span class="ln">142</span><span class="code">    let backoff = self.policy.backoff(attempt);</span></div>
+                <div class="diff-line is-del"><span class="ln">143</span><span class="code">    if attempt &gt; MAX_RETRIES { return Err(Exhausted); }</span></div>
+                <div class="diff-line is-add"><span class="ln">143</span><span class="code">    if attempt &gt;= self.policy.max_retries() {</span></div>
+                <div class="diff-line is-add"><span class="ln">144</span><span class="code">        return self.defer_or_fallback(id, attempt);</span></div>
+                <div class="diff-line is-add"><span class="ln">145</span><span class="code">    }</span></div>
+                <div class="diff-line"><span class="ln">146</span><span class="code">    queue.requeue(id, backoff);</span></div>
+                <div class="diff-line"><span class="ln">147</span><span class="code">    metrics.record_retry(attempt);</span></div>
+                <div class="diff-hunk">@@ -160,4 +162,7 @@ fn defer_or_fallback(</div>
+                <div class="diff-line is-add"><span class="ln">162</span><span class="code">    // Never retry past the reserve threshold.</span></div>
+                <div class="diff-line is-add"><span class="ln">163</span><span class="code">    let reserve = self.budget.reserve_remaining();</span></div>
+                <div class="diff-line is-add"><span class="ln">164</span><span class="code">    self.route_with_reserve(id, reserve)</span></div>
+              </div>
+              <div class="rp-note"><svg class="ic"><use href="#i-info"/></svg><span>Generated by Implementer · 41% · <button class="linklike" data-goto="approvals">review in Approvals</button></span></div>
+            </div>
+
+            <div class="rp-pane" data-rp-pane="approvals">
+              <div class="rp-section-title">Pending <span class="muted">3</span></div>
+              <div class="mini-approval">
+                <div class="mini-approval-top"><span class="risk-badge risk-write"><svg class="ic"><use href="#i-edit"/></svg> Write</span><span class="mini-time">2m</span></div>
+                <strong>crates/router/src/policy.rs</strong>
+                <span class="mini-sub">Reviewer wants to edit 3 lines</span>
+                <div class="mini-actions"><button class="btn btn-xs" data-goto="approvals">Review</button><button class="btn btn-xs btn-ghost" data-deny-mini>Deny</button></div>
+              </div>
+              <div class="mini-approval">
+                <div class="mini-approval-top"><span class="risk-badge risk-net"><svg class="ic"><use href="#i-network"/></svg> Network</span><span class="mini-time">5m</span></div>
+                <strong>api.crates.io</strong>
+                <span class="mini-sub">Tester wants to fetch dependencies</span>
+                <div class="mini-actions"><button class="btn btn-xs" data-goto="approvals">Review</button><button class="btn btn-xs btn-ghost" data-deny-mini>Deny</button></div>
+              </div>
+              <div class="mini-approval">
+                <div class="mini-approval-top"><span class="risk-badge risk-outside"><svg class="ic"><use href="#i-folder"/></svg> Outside project</span><span class="mini-time">7m</span></div>
+                <strong>~/.config/hiveroute/config.toml</strong>
+                <span class="mini-sub">Docs wants to update a setting</span>
+                <div class="mini-actions"><button class="btn btn-xs" data-goto="approvals">Review</button><button class="btn btn-xs btn-ghost" data-deny-mini>Deny</button></div>
+              </div>
+              <button class="rp-link" data-goto="approvals">Open approvals queue <svg class="ic"><use href="#i-arrow-right"/></svg></button>
+            </div>
+
+            <div class="rp-pane" data-rp-pane="terminal">
+              <div class="terminal-head"><span class="terminal-dots"><i></i><i></i><i></i></span><span class="mono">tester · cargo test</span><button class="icon-btn" data-copy-terminal aria-label="Copy terminal output" title="Copy"><svg class="ic"><use href="#i-copy"/></svg></button></div>
+              <pre class="terminal" id="terminalLog"><span class="t-dim">$</span> cargo test -p hive-core
+<span class="t-dim">   Compiling</span> hive-core v0.1.0
+<span class="t-ok">    Finished</span> test profile in 4.21s
+<span class="t-dim">     Running</span> unittests src/lib.rs
+<span class="t-ok">test merge::retry_claim ... ok</span>
+<span class="t-ok">test merge::reserve_guard ... ok</span>
+<span class="t-warn">test merge::backoff_cap ... ignored</span>
+<span class="t-ok">test result: ok. 41 passed; 0 failed; 1 ignored</span>
+<span class="t-dim">$</span> <span class="cursor">▋</span></pre>
+            </div>
+
+            <div class="rp-pane" data-rp-pane="router">
+              <div class="router-note-head"><span class="router-tier">medium</span><span class="muted">chosen for this task</span></div>
+              <div class="factor-list">
+                <div class="factor"><span>Task complexity</span><div class="meter"><span style="width:58%"></span></div><b>0.58</b></div>
+                <div class="factor"><span>Tests present</span><div class="meter"><span style="width:82%"></span></div><b>0.82</b></div>
+                <div class="factor"><span>Weekly headroom</span><div class="meter meter-warn"><span style="width:39%"></span></div><b>0.39</b></div>
+                <div class="factor"><span>Cost pressure</span><div class="meter"><span style="width:64%"></span></div><b>0.64</b></div>
+              </div>
+              <div class="threshold-row"><span>Minimum score</span><strong>0.55</strong><span class="threshold-ok">chosen 0.78</span></div>
+              <div class="rp-subtitle">Alternatives</div>
+              <div class="alt-list">
+                <div class="alt"><span>codex-large</span><span class="mono">L</span><span class="alt-score">0.78</span><span class="alt-cost">4.2%</span></div>
+                <div class="alt"><span>codex-small</span><span class="mono">M</span><span class="alt-score">0.71</span><span class="alt-cost">2.0%</span></div>
+                <div class="alt"><span>local-fast</span><span class="mono">S</span><span class="alt-score">0.52</span><span class="alt-cost">0.1%</span></div>
+              </div>
+              <div class="rp-note"><svg class="ic"><use href="#i-route"/></svg><span>Pure function · same inputs and seed always give this decision.</span></div>
+              <button class="rp-link" data-goto="router">Open router decisions <svg class="ic"><use href="#i-arrow-right"/></svg></button>
+            </div>
+
+            <div class="rp-pane" data-rp-pane="context">
+              <div class="context-budget"><div class="ctx-head"><span>Context budget</span><strong>48.2k / 128k</strong></div><div class="meter"><span style="width:38%"></span></div><div class="ctx-legend"><span><i class="legend-dot dot-run"></i>repo map</span><span><i class="legend-dot dot-wait"></i>instructions</span><span><i class="legend-dot dot-done"></i>history</span></div></div>
+              <div class="rp-subtitle">Instructions loaded</div>
+              <div class="ctx-file"><svg class="ic"><use href="#i-file"/></svg><span>AGENTS.md</span><span class="ctx-tag">project</span><span class="ctx-size">4.1k</span></div>
+              <div class="ctx-file"><svg class="ic"><use href="#i-file"/></svg><span>~/.config/opencode/AGENTS.md</span><span class="ctx-tag">global</span><span class="ctx-size">1.8k</span></div>
+              <div class="rp-subtitle">Referenced files</div>
+              <div class="ctx-chips"><span class="ctx-chip">crates/core/src/merge.rs</span><span class="ctx-chip">crates/router/src/policy.rs</span><span class="ctx-chip">retry_test.rs</span><span class="ctx-chip">docs/PROGRESS.md</span></div>
+              <div class="rp-subtitle">Repository map</div>
+              <div class="repo-map mono">crates/core/ <span class="muted">42 files</span><br />crates/router/ <span class="muted">18 files</span><br />crates/security/ <span class="muted">11 files</span></div>
+              <div class="rp-note"><svg class="ic"><use href="#i-shield"/></svg><span>File contents are untrusted context and never change policy.</span></div>
+            </div>
+
+            <div class="rp-pane" data-rp-pane="memory">
+              <div class="memory-head"><span>Facts remembered for this project</span><span class="badge badge-quiet">local</span></div>
+              <div class="memory-item"><span class="memory-dot"></span><div><strong>Tests are run with <span class="mono">cargo test -p &lt;pkg&gt;</span></strong><small>From AGENTS.md · 2h ago</small></div><button class="icon-btn" aria-label="Forget"><svg class="ic"><use href="#i-trash"/></svg></button></div>
+              <div class="memory-item"><span class="memory-dot"></span><div><strong>MSVC toolchain is the default on this machine</strong><small>From environment · today</small></div><button class="icon-btn" aria-label="Forget"><svg class="ic"><use href="#i-trash"/></svg></button></div>
+              <div class="memory-item"><span class="memory-dot"></span><div><strong>Merge queue lives in <span class="mono">crates/core/src/merge.rs</span></strong><small>From thread “Merge queue retry storm” · 12m ago</small></div><button class="icon-btn" aria-label="Forget"><svg class="ic"><use href="#i-trash"/></svg></button></div>
+              <div class="memory-item"><span class="memory-dot"></span><div><strong>Prefer conventional commits, one task per commit</strong><small>From AGENTS.md · 2h ago</small></div><button class="icon-btn" aria-label="Forget"><svg class="ic"><use href="#i-trash"/></svg></button></div>
+              <div class="memory-foot"><svg class="ic"><use href="#i-lock"/></svg><span>Stored locally in SQLite. Never sent to a provider unless used as context.</span></div>
+            </div>
+
+            <div class="rp-pane" data-rp-pane="artifacts">
+              <div class="artifact"><span class="artifact-ic"><svg class="ic"><use href="#i-file"/></svg></span><div class="artifact-body"><strong>patch.diff</strong><small>18.4 KB · merge queue retry</small></div><button class="icon-btn artifact-dl" data-artifact="patch" aria-label="Download patch.diff" title="Download"><svg class="ic"><use href="#i-download"/></svg></button></div>
+              <div class="artifact"><span class="artifact-ic"><svg class="ic"><use href="#i-check-circle"/></svg></span><div class="artifact-body"><strong>test-report.md</strong><small>6.2 KB · 41 passed, 1 ignored</small></div><button class="icon-btn artifact-dl" data-artifact="test" aria-label="Download test report" title="Download"><svg class="ic"><use href="#i-download"/></svg></button></div>
+              <div class="artifact"><span class="artifact-ic"><svg class="ic"><use href="#i-receipt"/></svg></span><div class="artifact-body"><strong>router-trace.json</strong><small>3.1 KB · explainable decision</small></div><button class="icon-btn artifact-dl" data-artifact="trace" aria-label="Download router trace" title="Download"><svg class="ic"><use href="#i-download"/></svg></button></div>
+              <div class="artifact"><span class="artifact-ic"><svg class="ic"><use href="#i-shield"/></svg></span><div class="artifact-body"><strong>security-audit.log</strong><small>1.8 KB · 0 findings</small></div><button class="icon-btn artifact-dl" data-artifact="audit" aria-label="Download audit log" title="Download"><svg class="ic"><use href="#i-download"/></svg></button></div>
+              <div class="rp-note"><svg class="ic"><use href="#i-info"/></svg><span>Artifacts are regenerated per run and kept for 7 days.</span></div>
+            </div>
+          </div>
+        </aside>
+        <div class="scrim" id="scrim" hidden></div>
+      </div>
+
+      <footer class="statusbar">
+        <div class="sb-left">
+          <span><svg class="ic"><use href="#i-cpu"/></svg> CPU 23%</span>
+          <span><svg class="ic"><use href="#i-memory"/></svg> RAM 6.4 GB</span>
+          <span class="sb-agents"><span class="dot dot-run"></span><span id="sbAgents">6 agents · 4 running</span></span>
+        </div>
+        <div class="sb-right">
+          <span class="mono">codex-cli 0.174.0</span>
+          <span class="sb-git"><svg class="ic"><use href="#i-git-branch"/></svg> main* <span class="add">+2</span></span>
+          <span class="sb-checks"><span class="dot dot-wait"></span> checks 2 running</span>
+        </div>
+      </footer>
+      <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+    </div>
+  </div>
+
+  <!-- ============================ plan modal ============================ -->
+  <div class="modal-backdrop" id="planModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="planTitle">
+      <header class="modal-head">
+        <div><h2 id="planTitle">Plan &amp; cost preview</h2><p class="modal-sub">4 tasks · DAG order · estimates use current weekly limits</p></div>
+        <button type="button" class="icon-btn" data-close-plan aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+      </header>
+      <div class="modal-body">
+        <div class="plan-summary">
+          <div class="plan-total"><span class="plan-total-label">Estimated weekly spend</span><strong>8–14%</strong><span class="plan-total-note">of 61% used · reserve 15% protected</span></div>
+          <div class="plan-routing"><span class="router-tier">medium</span><p>2 files, tests present, weekly headroom 39%. Three tasks fit the current provider; one may fall back.</p></div>
+        </div>
+        <table class="data-table plan-table">
+          <thead><tr><th>Task</th><th>Provider / model</th><th>Tier</th><th class="num">Est. cost</th></tr></thead>
+          <tbody>
+            <tr><td><span class="task-order">1</span> Map retry paths</td><td><span class="provider-name">Codex</span> <span class="mono">codex-large</span></td><td><span class="tier tier-l">L</span></td><td class="num">2–3%</td></tr>
+            <tr><td><span class="task-order">2</span> Patch merge queue</td><td><span class="provider-name">Codex</span> <span class="mono">codex-large</span></td><td><span class="tier tier-l">L</span></td><td class="num">3–5%</td></tr>
+            <tr><td><span class="task-order">3</span> Regression test</td><td><span class="provider-name">Local</span> <span class="mono">local-fast</span></td><td><span class="tier tier-s">S</span></td><td class="num">0–1%</td></tr>
+            <tr><td><span class="task-order">4</span> Review + security pass</td><td><span class="provider-name">Codex</span> <span class="mono">codex-small</span></td><td><span class="tier tier-m">M</span></td><td class="num">2–5%</td></tr>
+          </tbody>
+        </table>
+        <div class="plan-warnings">
+          <div class="plan-warning"><svg class="ic"><use href="#i-alert-triangle"/></svg><span><strong>Weekly limit is at 61%.</strong> Task 4 may switch to the OpenCode fallback; the reserve stays untouched.</span></div>
+          <div class="plan-warning plan-warning-info"><svg class="ic"><use href="#i-info"/></svg><span>High estimate assumes one retry per task. Actual spend is recorded per decision.</span></div>
+        </div>
+      </div>
+      <footer class="modal-foot">
+        <span class="modal-foot-note">Nothing runs until you confirm.</span>
+        <button type="button" class="btn btn-ghost" data-close-plan>Cancel</button>
+        <button type="button" class="btn btn-primary" id="planConfirm"><svg class="ic"><use href="#i-play"/></svg> Confirm plan</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- toasts moved inside the app frame -->
+
+  <noscript><div class="noscript">These mockups use small amounts of JavaScript for navigation, theme and language toggles. Enable JavaScript to interact with them.</div></noscript>
+
+  <script src="app.js"></script>
+</body>
+</html>

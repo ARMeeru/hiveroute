@@ -36,9 +36,11 @@ treated as `used = 0` (no invented restriction) and shown as unknown in UI.
 
 ## 3. Algorithm (ordered rules, all traced)
 
-1. **Pins.** If `pinned` is set and its provider/model/effort is available and capable, it wins
-   with `reason = "manual pin: ..."` and `confidence = 1.0`, unless it violates vision/context
-   capability or its provider circuit breaker is open (then error/fallback with explanation).
+1. **Pins.** An exact model pin (`provider` + `model`) wins over automatic policy, limits and
+   mode with `reason = "manual pin: ..."` and `confidence = 1.0`, as long as the runtime catalog
+   contains the model and it is capability-compatible (healthy, tools/vision/context, paid-API
+   gate, benchmark). A critical-limit state adds a `pin_over_limit_warning` trace. A provider
+   pin restricts candidates to that provider and still routes normally within it.
 2. **Candidate filter.** Remove unhealthy candidates, tool/vision/context mismatches, models
    whose measured benchmark discards them, and paid-API models unless the user allowed paid API
    usage. If none remain, return a structured "no eligible model" error with the rejected list
@@ -58,24 +60,28 @@ treated as `used = 0` (no invented restriction) and shown as unknown in UI.
    - between `critical_limit_pct` (default 10) and `low_limit_pct`: linearly 0→1;
    - `remaining <= critical` → 1.0 and the reserve/critical logic activates.
    The same pressure is used for 5-hour and weekly windows; whichever is tighter dominates.
-5. **Reserve and critical limit.** If weekly remaining < `reserve_pct` (default 15), costly
-   tiers (`medium`/`high`) are blocked unless the task is marked urgent or the user explicitly
-   confirms. If either window is at/below `critical_limit_pct`, the router returns
-   `fallback_required = true` with the ordered fallback chain (see §5) instead of a normal
-   route. Below `hard_stop_pct` (default 2) all subscription candidates are excluded.
+5. **Reserve and critical limit.** If weekly remaining < `reserve_pct` (default 15) and the
+   task is not marked urgent, the **required tier is capped at `low`** and **cost penalty is
+   doubled** (`reserve_downgrade` trace). This is a soft preference for cheaper tiers, not a
+   hard block: higher-tier candidates stay eligible and can win if their capability advantage
+   outweighs the doubled cost (for example a task that truly needs `high`). If either window is
+   at/below `critical_limit_pct`, the decision still picks the best available candidate but sets
+   `fallback_required = true` with a `critical_limit` trace so the caller can escalate along the
+   fallback chain. Below `hard_stop_pct` (default 2), subscription candidates are excluded.
 6. **Eligibility and scoring.** Candidates with tier ≥ required tier are eligible. If none,
    an explicit error `capability_shortfall` lists what was missing. Score:
    ```
    score = match_quality(tier, required)          // base 100; overkill penalty 4 per tier
-         + quality_block(mode) * success_rate     // quality: +20; balanced +10; cost +4
-         + limit_fit(pressure, cost_pct)          // − cost_weight * cost_pct * (0.5 + pressure)
-         + history_bonus                          // small bonus for enough samples, shrink toward prior
+         + quality_block(mode) * success_rate     // quality_weight 10: cost ×0.4, balanced ×1, quality ×2
+         + history_bonus                          // +6 × (success_rate − 0.5) when samples ≥ 5
+         − cost_penalty                           // cost_weight × cost_pct × (0.5 + pressure), ×2 under reserve
          − cache_switch_penalty                   // if switching provider/model mid-task
          + exploration_bonus                      // only when bandit fires (§4)
    ```
-   Defaults: `overkill_penalty = 4`, `cost_weight = 1.0`, `cache_switch_penalty = 8` (charged
-   when `cache_boundary = false` and the candidate differs from the current model/provider;
-   zero at boundaries), `history_shrink = 5` (pseudo-count), `quality_weight` as above.
+   Defaults: `overkill_penalty = 4`, `cost_weight = 1.0`, `quality_weight = 10.0`,
+   `cache_switch_penalty = 8` (charged when `cache_boundary = false` and the candidate differs
+   from the current model/provider; zero at boundaries), `history_shrink = 5` (pseudo-count),
+   `budget_pct` adds `2 × (cost − budget)` when exceeded (soft; traced as `budget_exceeded`).
 7. **Hysteresis.** When `cache_boundary = false` and a current model is valid, the challenger
    must beat the current choice's score by `hysteresis_margin` (default 6), otherwise the
    current model is kept. This prevents flapping when limits/costs jitter. At task boundaries

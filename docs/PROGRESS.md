@@ -1,44 +1,117 @@
 # HiveRoute progress
 
-> Continuously updated after every commit. New context windows start here.
+> Last updated: 2026-12-18 · Branch: `main` · Version: **v0.1.0**
 
 ## Status
 
-- Current phase: **0 — bootstrap / environment verification**
-- Last updated: 2026-12-18
-- Branch: `main`
+HiveRoute v0.1.0 is implemented across the Rust workspace, CLI/TUI and desktop UI, with
+cross-platform CI, release packaging workflows and documentation. This file records what is
+done, what was actually measured, and what is deliberately / honestly not done.
+
+## Verification (2026-12-18, Windows 11, Rust 1.99.1, Node 24.16, pnpm 9.15.9)
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace` | **pass** — 280 tests passed, 0 failed (32 test binaries, includes fake Codex App Server contract tests, fake OpenAI-compatible HTTP server tests, fake OpenCode/Claude/ACP scripts, swarm chaos/property tests, security and repo-index suites) |
+| `cargo clippy --workspace --all-targets -- -D warnings` | **pass** — 0 warnings |
+| `cargo fmt --all -- --check` | **pass** — 0 diffs |
+| `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` | **pass** (Tauri 2.13 shell compiles; full bundle/installer not built) |
+| `pnpm test` (apps/desktop) | **pass** — 37 tests (format, theme/i18n, bridge, 15 App integration tests, 3 axe accessibility suites) |
+| `pnpm run check` (apps/desktop) | **pass** — svelte-check 0 errors, 0 warnings |
+| `pnpm build` (apps/desktop) | **pass** — 124 modules, JS 238.44 kB (gzip 75.55 kB), CSS 24.79 kB (gzip 5.40 kB) |
+| `hive eval` | 68/68 labeled tasks classified; see `hive eval --json` for per-trap metrics |
+| UX screenshots | 10 PNGs captured from the built frontend via headless Chrome (dark/light, EN/RU, 390px, errors, stats, diagnostics, settings) |
+| Real provider live calls | OpenCode CLI smoke-checked manually (`opencode models`, one low-effort free-pool call) during research; **not** part of CI. Codex live mode not exercised in tests (fake App Server only). |
+| Tauri installer / signing | **not done** — no `pnpm tauri build` installer or code-signing certificate; shell was only `cargo check`ed. |
 
 ## Phase gates
 
-| Phase | Status | Evidence |
+| Phase | Status | Evidence / notes |
 |---|---|---|
-| 0 Environment + superpowers + skeleton | in progress | this commit |
-| 1 Research, architecture, decisions, mockups, plan | not started | |
-| 2 Protocol + fake Codex + Codex provider + `hive run` slice | not started | |
-| 3 Router + classifier + eval + explain | not started | |
-| 4 SQLite, history, stats, escalation, verification, rollback | not started | |
-| 5 Swarm: DAG, worktrees, claims, merge queue, fallback, queue | not started | |
-| 6 Security policies, secrets, audit, injection defense | not started | |
-| 7 CLI/TUI + snapshots | not started | |
-| 8 Desktop UI (Tauri + Svelte) | not started | |
-| 9 Other providers, auto-discovery, onboarding, local models, MCP/hooks | not started | |
-| 10 Packaging, updater docs, release v0.1.0 | not started | |
+| 0 Environment + skeleton | done | Repo, workspace, docs, CI templates. |
+| 1 Research, architecture, decisions, mockups, plan | done | `docs/research/*`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/ux/*`, phase plan. |
+| 2 Protocol + fake Codex + Codex provider + `hive run` | done | `crates/protocol` + generated TS/JSON schema; `crates/providers/src/codex.rs`; `tools/fake-codex-server`; `hive run`. |
+| 3 Router + classifier + eval + explain | done | Pure `hive-router` with reserve/critical/hysteresis/bandit + trace; `hive-classifier` 68-task eval; `hive eval`, `hive explain`. |
+| 4 SQLite, history, stats, escalation, verification, rollback | done | Migrations 0001–0003; store/replay/stats/verify/snapshot/rollback; queue. |
+| 5 Swarm: DAG, worktrees, claims, merge queue, fallback, queue | done | `crates/core/src/swarm/*`, recipes, persistent resumable engine, tests incl. merge rollback/conflicts. |
+| 6 Security policies, secrets, audit, injection defense | done | `crates/security` (75 tests), audit chain, secret masking, trust wrapper, approval risk. |
+| 7 CLI/TUI + snapshots | done (except daemon CLI) | `crates/cli` commands, JSON/CI modes, exit codes, insta snapshot, ratatui TUI. Loopback WebSocket server is library-level and tested; **no `hive daemon` subcommand** ships in v0.1.0. |
+| 8 Desktop UI (Tauri + Svelte) | done (shell checked) | Full Svelte UI + mock bridge + `TauriBridge` calling `hive_cli`; Tauri 2 shell + CSP + minimal capability + icons; `cargo check` passes. Installer/signing gap. |
+| 9 Other providers, discovery, onboarding, local models, MCP/hooks | done with gaps (see below) | OpenCode, Claude Code, ACP client, OpenAI-compatible/local HTTP provider + tests; discovery; onboarding UI data; MCP registry; hooks; repo-index. Gaps listed below. |
+| 10 Packaging, CI, docs, release | in progress at time of writing | CI/release workflows, deny/gitleaks configs, Dependabot, READMEs, CHANGELOG, PROGRESS; tag/release and final push performed as the last step. |
 
-## Environment verified (2026-12-18)
+## Phase 9 details and known gaps
 
-- Rust `rustc 1.99.1`, Cargo `1.99.1`
-- Node `v24.16.0`, pnpm `9.15.9`, bun `1.4.4`
-- Git `2.54.0.windows.1`, `gh` authenticated as `endeprys`
-- `codex-cli 0.174.0` present natively; WSL installed (default distro `docker-desktop`, no Linux codex expected)
-- Superpowers skill set present at `C:\Users\aleksey.sazonov\.agents\skills` (brainstorming, writing-plans, TDD, subagent-driven-development, dispatching-parallel-agents, requesting-code-review, verification-before-completion, etc.)
-- Free model pool available via OpenCode: SubQ Savant 1.4 Free (`opencode-go/subq-savant-1.4-free`, `opencode/subq-savant-1.4-free`), plus other free models. Subagents use SubQ Savant; variant chosen per task (low = mechanical, high = implementation, max = architecture/review).
-- GitHub repository: created/public pending.
+- **OpenCode** (`cli_agents.rs`): runtime catalog via `opencode models`; `opencode run --format json`
+  streaming (text/tokens/session resume); timeouts, cancellation and process-tree cleanup.
+  Auth is delegated to OpenCode's own login; HiveRoute never reads its credential files.
+  Approval requests inside OpenCode are not surfaced (print mode does not expose ACP approvals).
+- **Claude Code** (`cli_agents.rs`): `claude -p --output-format stream-json --verbose` with
+  explicit `--model` and `--effort`; parses init/assistant/result events, resumes sessions,
+  handles errors/timeouts. Model catalog has no CLI query, so it is configured through
+  `HIVE_CLAUDE_MODELS`; if unset the catalog is empty and auto-routing will not choose it.
+- **ACP** (`acp.rs`): JSON-RPC over stdio implementing `initialize`, `session/new`,
+  `session/prompt`, `session/update` text streaming, `session/request_permission` round-trips
+  (allow/deny/session/cancel mapped to ACP option kinds) and `session/cancel`. Not implemented:
+  `session/load`/`resume`/`list`/`close`/`delete`, client-side fs/terminal capabilities, MCP
+  servers over ACP. Catalog is `HIVE_ACP_MODELS` (empty by default).
+- **OpenAI-compatible / local** (`openai_compat.rs`): `/models` parsing, SSE chat completions
+  with explicit model, vision image parts when enabled, 429/401/402/5xx error mapping, loopback
+  validation, abort, local port discovery, key lookup from the OS credential store via
+  `credential_key`. **Gap:** it is a plain chat-completion backend; it does not execute tool
+  calls itself, so using it as a coding fallback relies on text/verification rather than an
+  agentic edit loop. Tool call deltas are not assembled/executed. Circuit breaker lives in
+  `core::registry`/`health` and is applied to all registered providers; there is no separate
+  local-model benchmark or automatic strength downgrade yet.
+- **Codex multi-profile / WSL**: `providers.codex_profiles` config is parsed/validated but not
+  wired into per-profile provider creation in the CLI. Native `detect_codex` and WSL scans exist
+  and are tested; `\\wsl$` path translation helpers are not implemented. Only one Codex provider
+  is registered per run.
+- **Local concurrency / DND**: `providers.local_concurrency`, `local_idle_unload_secs`,
+  `local_benchmark_on_connect`, `dnd_on_battery`, `dnd_fullscreen` and `resources.local_concurrency`
+  are configuration fields; execution does not yet enforce a separate local concurrency limit,
+  idle unload, battery/fullscreen pause or benchmark-on-connect.
+- **MCP**: config parsing, SQLite registry persistence, CRUD/sync (`hive mcp list/remove`) and
+  health summary exist. HiveRoute does not yet act as an MCP client proxy for agents; configured
+  agents/CLIs own their MCP connections.
+- **Hooks**: all five events (`pre_task`, `post_turn`, `on_failure`, `on_limit`, `on_switch`) run
+  with timeout, secret masking and audit logging.
+- **Desktop native shell**: `hive_cli` command executes the local binary with argument/length
+  validation and returns stdout/stderr; no shell/fs/network plugins. Tauri bundle icons and
+  `gen/schemas` are present. Signed installers and WebDriver e2e are not done.
 
-## Known issues / risks
+## Other known gaps / follow-ups
 
-- Full Tauri desktop compile and signed installer may be constrained by local Windows toolchain/signing cert; will record exact status.
-- Codex schemas need snapshotting from installed `codex app-server`.
+- `hive daemon`: loopback WebSocket server supports auth, Origin allowlist, version negotiation
+  and basic control messages (ping/cancel/approval ack); task submission/plan requests are
+  intentionally answered by the CLI/desktop bridge in v0.1.0. No long-running daemon command.
+- Live provider tests (`live` tag, real Codex calls) were not added to CI; tests are
+  deterministic against fake servers/scripts.
+- `cargo-fuzz` targets and `cargo-mutants` were not run; guarded parser unit tests and property
+  tests exist (`router` proptest, scheduler properties). Record as gap.
+- TUI is a functional dashboard (agents/limits/approvals/stats tabs) but not a full editing UI;
+  no TUI snapshot golden beyond the CLI snapshot.
+- Desktop static frontend uses `MockBridge` when not inside Tauri; the native `TauriBridge`
+  currently wires `runDoctor` and `submitTask` (via `hive run --json`), while other UI actions
+  (swarm controls, settings persistence, approvals) remain interactive simulation in v0.1.0.
+  The Rust `hive_cli` bridge is generic, so wiring the remaining actions is incremental work.
+- CI/release workflows are committed but only verified by local equivalents until GitHub Actions
+  runs them after push; no branch protection configured from this environment.
+- Windows `.cmd`/`.ps1` shims: batch shims are wrapped with `cmd.exe /c`; `.ps1` shims are not
+  executed directly (discovery resolves `.cmd` first; users can set `HIVE_*_BIN` to an `.exe`).
+
+## Measured numbers
+
+- Rust tests: 280 passing across 32 test binaries.
+- Frontend tests: 37 passing (5 files, including axe checks with contrast disabled in jsdom);
+  build output as above.
+- `hive eval`: classifier eval set 68 tasks / 9 traps (see `hive eval --json` for exact
+  precision/recall and trap counts at runtime).
+- Desktop bundle (Vite, minified): JS 238.44 kB / 75.55 kB gzip; CSS 24.79 kB / 5.40 kB gzip.
 
 ## Next step
 
-Finish Phase 0 commit, launch Phase 1 research subagents, then write architecture and plan.
+See the phase plan `docs/superpowers/plans/2026-12-18-hiveroute-v0.1.0.md` for v0.2 candidates:
+agentic tool loop for OpenAI-compatible endpoints, multi-profile Codex, local benchmark/DND,
+daemon command with full protocol dispatch, Tauri signed builds + e2e, live provider tests,
+fuzzing/mutation testing, and broader TauriBridge wiring.

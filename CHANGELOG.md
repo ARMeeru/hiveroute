@@ -1,0 +1,64 @@
+# Changelog
+
+All notable changes to HiveRoute are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions use
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-18
+
+First public release. Local-first swarm orchestrator with explainable, limit-aware routing.
+
+### Added
+
+- **Protocol** (`hive-protocol`): versioned wire types, capability negotiation, schema and
+  TypeScript export (`hive protocol export`), compatibility fixtures.
+- **Router** (`hive-router`): pure deterministic routing over runtime model catalogs and tiers;
+  limit pressure from 300/10080-minute windows; soft reserve cap (required tier ≤ low, doubled
+  cost pressure); critical fallback flag; hard stop; hysteresis; seeded bounded exploration;
+  structured trace; plan preview and fallback chain.
+- **Classifier** (`hive-classifier`): rule classifier with 68-task labeled eval set (9 traps),
+  optional local-LLM backend with timeout and strict JSON validation, `hive eval`.
+- **Providers** (`hive-providers`):
+  - Codex via official `codex app-server` (explicit model/effort every turn, approvals, limits,
+    WSL/native discovery);
+  - OpenCode CLI (`opencode run --format json`, runtime model catalog via `opencode models`);
+  - Claude Code CLI (`claude -p --output-format stream-json`, runtime session resume);
+  - ACP agent over stdio JSON-RPC (initialize, session/new, session/prompt, streaming updates,
+    permission requests, cancel);
+  - OpenAI-compatible HTTP and local Ollama/LM Studio/llama.cpp endpoints with SSE streaming,
+    vision content parts when enabled, `/models` discovery and loopback probing;
+  - deterministic offline fake provider; Windows Job Object / Unix process-group guards.
+- **Core** (`hive-core`): SQLite WAL + FTS5 with append-only migrations (v1–v3); swarm DAG
+  scheduler, file claims, git worktrees (non-git copy fallback), merge queue with rollback/retry,
+  blackboard, persistent resumable runs, cooperative stop; verification commands, failure
+  escalation, snapshots/rollback; deferred queue; replay; statistics and savings coverage;
+  attachments; hooks; MCP registry; credential store abstraction (OS store + memory store for
+  tests); backups of pre-existing untracked blobs; loopback WebSocket auth/Origin/protocol
+  negotiation with circuit breakers.
+- **Security** (`hive-security`): command/network policies, path containment, secret scanner and
+  masking, untrusted-content wrapping, approval risk classification, hash-chained audit log.
+- **Repo index** (`hive-repo-index`): instruction precedence, mentions parser/resolver,
+  incremental repository map, project memory.
+- **CLI/TUI** (`hive-cli`): `run`, `doctor`, `providers`, `limits`, `stats`, `eval`, `explain`,
+  `queue`, `replay`, `thread`, `attach`, `swarm plan/run/status/stop/recipes`, `config
+  export/import/path`, `mcp list/remove`, `protocol export/version`, `completions`, `tui`;
+  JSON and CI modes; exit codes 0/1/2/3/4; ratatui dashboard.
+- **Desktop** (`apps/desktop`): Tauri 2 shell with a single narrow `hive_cli` bridge and strict
+  CSP; Svelte 5 + Vite UI covering workspace board (cards, DAG, list, timeline), composer with
+  plan/cost preview, inspector (diff, approvals, terminal, router notes, context, memory,
+  artifacts), statistics, router decisions with traces, diagnostics, settings, onboarding
+  wizard, command palette, keyboard shortcuts, empty and error states; EN/RU, dark/light/system;
+  unit and axe accessibility tests.
+- **UX** (docs/ux): clickable mockups and captured screenshots across themes, languages and
+  narrow viewport.
+- **Tooling**: cross-platform CI (fmt, clippy, tests, frontend tests/check/build, Tauri check,
+  cargo-deny, gitleaks, SBOM), release workflow with checksummed artifacts, Dependabot, issue
+  and PR templates.
+
+### Known gaps in 0.1.0
+
+See [`docs/PROGRESS.md`](docs/PROGRESS.md). Notable: raw OpenAI-compatible endpoints are plain
+chat completions (no agentic tool-execution loop), Codex `providers.codex_profiles` and local
+benchmark/DND settings are not wired into execution, the loopback server is library-tested but
+no `hive daemon` CLI command ships, and signed Tauri installers/live Codex tests were not run in
+this environment.

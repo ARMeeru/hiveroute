@@ -67,8 +67,12 @@ memory, fast CLI startup and simple cancellation:
   state transition is transactional, with `fsync` (SQLite `synchronous=FULL` for state commits).
 - Idle behaviour: no timers in UI; limits are refreshed after each turn and at most once per
   configured interval with exponential backoff. Queue wakeups are computed from `resets_at`.
-- `hive daemon` (phase 7) exposes the loopback WebSocket protocol; CLI/TUI commands that do not
-  need the daemon open SQLite directly for fast startup (< 150 ms target).
+- **Loopback protocol**: `crates/core/src/loopback.rs` implements the authenticated WebSocket
+  endpoint (bearer token in constant time, Origin allowlist, version/capability negotiation,
+  ping, cancel and approval acks). It is exercised by loopback tests and is the transport for a
+  future `hive daemon`; v0.1.0 ships no long-running daemon subcommand, and task submission /
+  plan requests are answered by the CLI and desktop `hive_cli` bridge. CLI/TUI commands open
+  SQLite directly for fast startup.
 
 ## 4. Provider abstraction
 
@@ -106,16 +110,28 @@ This keeps approvals explicit and testable while remaining single-threaded at th
 
 ### Other providers
 
-- **OpenCode / Claude Code**: managed agent processes; detection from PATH and standard dirs;
-  non-interactive streaming runs. Session/turn mapping is documented in
-  `docs/research/providers.md`.
-- **ACP**: newline-delimited JSON-RPC over stdio (`initialize`, `session/new`,
-  `session/prompt`, `session/update`, permission requests, cancel).
-- **OpenAI-compatible / local**: `/models` + `/chat/completions` streaming SSE, tool calls,
-  vision content parts; auto-detects Ollama (11434), LM Studio (1234), llama.cpp (8080).
-  Paid APIs are fallback-only by default and must be explicitly allowed by the user.
-- **Health**: circuit breaker per provider/model (closed → open after N consecutive errors,
-  half-open probe with exponential backoff). Open breakers are excluded from routing.
+- **OpenCode** (`cli_agents.rs`): `opencode models` for the runtime catalog and
+  `opencode run --format json` for streaming turns; session id is captured from events and
+  reused with `--session`. Effort is sent as the model variant suffix `#<effort>` when the
+  model has none.
+- **Claude Code** (`cli_agents.rs`): `claude -p --output-format stream-json --verbose --model
+  <id> --effort <low|medium|high>`, parsing `system/init`, `assistant` text and `result`;
+  `--resume <session_id>` on subsequent turns. Catalog comes from `HIVE_CLAUDE_MODELS` (the CLI
+  has no model-list command).
+- **ACP** (`acp.rs`): newline-delimited JSON-RPC over stdio (`initialize`, `session/new`,
+  `session/prompt`, `session/update` text chunks, `session/request_permission` mapped to
+  `ApprovalRequested`, `session/cancel` on abort). Catalog comes from `HIVE_ACP_MODELS`.
+  `session/load`/`list`/`close` and client fs/terminal capabilities are not implemented yet.
+- **OpenAI-compatible / local** (`openai_compat.rs`): `/models` + `/chat/completions` streaming
+  SSE, 429/401/402/5xx mapping, optional vision content parts, loopback probing of Ollama
+  (11434), LM Studio (1234) and llama.cpp (8080), API key lookup by credential-store key name.
+  **v0.1.0 gap:** tool-call deltas are not assembled or executed—this is a plain chat backend,
+  not a full agent loop. Paid APIs are fallback-only by default and must be explicitly allowed.
+- **Health**: circuit breaker per provider in `core::registry` (closed → open after repeated
+  errors, open breakers excluded from routing). Provider `detect()` uses PATH + standard install
+  locations + WSL scans; `HIVE_*_BIN` overrides exist for tests/development.
+- **CLI agent limits**: OpenCode/Claude/ACP report `usage().available = false` (no limit
+  windows); only Codex reports subscription windows that drive limit pressure.
 
 Capabilities are negotiated per provider and per model. The router never assigns a task with
 image attachments to a non-vision model; options are switching to a vision model or using a

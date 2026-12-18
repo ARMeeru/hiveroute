@@ -5,9 +5,11 @@ into a dependency graph, runs agents in parallel in isolated git worktrees, and 
 task to the cheapest model/effort that meets its needs — using subscription limits
 intelligently instead of burning them blindly.
 
-> Status: v0.1.0 under active construction. See [`docs/PROGRESS.md`](docs/PROGRESS.md) for an
-> honest, always-current list of what works and what does not. Russian overview:
+> Status: **v0.1.0**. See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the honest, current list of
+> what works, what was measured, and which gaps remain. Russian overview:
 > [`README.ru.md`](README.ru.md).
+
+![HiveRoute workspace](docs/ux/screenshots/workspace-en-dark.png)
 
 ## Why
 
@@ -25,25 +27,92 @@ intelligently instead of burning them blindly.
 ## Quick start (from source)
 
 Requirements: Rust 1.85+ (tested on 1.99), Node 20+/pnpm 9+, and `git`. Optional: `codex` CLI,
-`gh`, installed Tauri prerequisites.
+Tauri prerequisites.
 
 ```bash
+git clone https://github.com/endeprys/hiveroute.git
+cd hiveroute
 cargo build --release -p hive-cli
-cargo run -p hive-cli -- doctor
-cargo run -p hive-cli -- providers
-cargo run -p hive-cli -- eval
-cargo run -p hive-cli -- run --provider fake "Fix the failing parser test"
-cargo run -p hive-cli -- swarm plan "Add CSV export with tests"
+
+# offline demo — no provider needed
+./target/release/hive run --provider fake "Fix the failing parser test"
+
+# diagnostics, providers, classifier evaluation
+./target/release/hive doctor
+./target/release/hive providers
+./target/release/hive eval
+
+# real providers (need their own official login)
+./target/release/hive run --provider codex "Add CSV export with tests"
+./target/release/hive run --provider opencode --model <runtime-id> "Fix the failing test"
+./target/release/hive run --provider auto "Refactor the parser module"
+
+# swarm DAG planning and execution
+./target/release/hive swarm plan "Add CSV export with tests"
+./target/release/hive swarm recipes
+./target/release/hive swarm run --provider fake --ci "Add CSV export with tests"
+
+# other surfaces
+./target/release/hive tui
+./target/release/hive stats
+./target/release/hive explain <turn-id>
+./target/release/hive completions powershell
 ```
 
-Desktop (phase 8+):
+On Windows use `.\target\release\hive.exe`.
+
+Provider selection:
+
+- `--provider auto` (default) registers every usable provider: Codex when installed/logged in,
+  `[providers.openai_compat]` entries from `hive.toml` (API keys are looked up by credential
+  key name in the OS credential store), listening local endpoints (`local:ollama`,
+  `local:lm-studio`, `local:llama-cpp`), OpenCode, Claude Code and configured `[providers.acp]`
+  agents. Routing picks from runtime model catalogs.
+- `--provider fake` is deterministic and offline, for tests/demos.
+- `--provider codex`, `opencode`, `claude-code`, `local`, `openai-compat:<name>`,
+  `local:<name>`, `acp:<name>` pin one provider.
+
+Claude Code has no runtime model-list command, so configure `HIVE_CLAUDE_MODELS` (comma
+separated ids) if you want it in the automatic catalog. ACP agents expose no standard model
+list; set `HIVE_ACP_MODELS` for the same reason.
+
+### Desktop (Tauri 2 + Svelte 5)
 
 ```bash
 cd apps/desktop
 pnpm install
-pnpm dev          # browser preview against mock bridge
-pnpm tauri dev    # native desktop shell
+pnpm dev                  # browser preview against the built-in mock bridge
+pnpm test                 # 37 Vitest + axe tests
+pnpm run check            # svelte-check
+pnpm build                # static frontend bundle
+pnpm tauri dev            # native shell (requires Tauri prerequisites)
+pnpm tauri build          # desktop installers (not run in CI for v0.1.0)
 ```
+
+The Tauri shell only exposes one narrow command, `hive_cli(args)`, which runs the local `hive`
+binary (override with `HIVE_BIN`). No shell/filesystem/network plugin is granted to the webview;
+CSP is locked to self/IPC/loopback.
+
+More screenshots (dark/light, en/ru, 390px narrow, onboarding error, empty board, stats,
+diagnostics, settings) are in [`docs/ux/screenshots/`](docs/ux/screenshots/) and clickable UX
+mockups live in [`docs/ux/index.html`](docs/ux/index.html).
+
+## What is in v0.1.0
+
+| Area | Highlights |
+|---|---|
+| Router (`crates/router`) | Pure deterministic policy over tiers/capabilities; limit pressure from 300/10080-minute windows; soft reserve cap + doubled cost pressure; critical fallback flag; hard stop; hysteresis; seeded bounded exploration; full trace. |
+| Classifier (`crates/classifier`) | Rule classifier with 68-task labeled eval set and 9 traps; optional local-LLM classifier with timeout/JSON validation; `hive eval`. |
+| Providers (`crates/providers`) | Codex App Server (official login, explicit model/effort every turn, approvals, rate limits); OpenCode CLI; Claude Code CLI; ACP stdio client; OpenAI-compatible/local HTTP provider with SSE; fake provider; discovery incl. WSL. |
+| Core (`crates/core`) | SQLite WAL + FTS5, append-only migrations (v1–v3), swarm DAG scheduler/claims/worktrees/merge queue/blackboard/resume/stop, verification + escalation + rollback, queue, replay, stats, hooks, MCP registry, credential store abstraction, backup of pre-existing repo blobs, loopback WebSocket handshake/auth. |
+| Security (`crates/security`) | Command/network policies, path containment, secret scanning/masking, prompt-trust wrapping, approval risk classification, hash-chained audit log. |
+| Repo index (`crates/repo-index`) | Instruction precedence (`.hive/instructions.md` > `AGENTS.md` > `CLAUDE.md`), `@file`/`@folder`/`@git`/`@url`/`@thread` mentions, incremental repo map, project memory. |
+| CLI/TUI (`crates/cli`) | `run`, `doctor`, `providers`, `limits`, `stats`, `eval`, `explain`, `queue`, `replay`, `thread`, `attach`, `swarm plan/run/status/stop/recipes`, `config export/import/path`, `mcp list/remove`, `protocol export/version`, `completions`, `tui`; JSON/CI modes; exit codes 0–4; ratatui dashboard. |
+| Desktop (`apps/desktop`) | Svelte 5 workspace with swarm cards/DAG/list/timeline, composer + plan preview, inspector (diff/approvals/terminal/router/context/memory/artifacts), statistics, router decisions with traces, diagnostics, settings, onboarding wizard, command palette, shortcuts, empty/error states, EN/RU, dark/light/system. |
+
+See [`docs/PROGRESS.md`](docs/PROGRESS.md) for known gaps (agentic tool loop for raw
+OpenAI-compatible endpoints, Codex multi-profile selection, local benchmark/DND enforcement,
+live Codex/Tauri installer tests, fuzz/mutation runs).
 
 ## Documentation
 
@@ -53,17 +122,19 @@ pnpm tauri dev    # native desktop shell
 - [Router policy](docs/ROUTER_POLICY.md)
 - [Security model](docs/SECURITY_MODEL.md)
 - [Privacy](docs/PRIVACY.md)
-- [T3 Code feature map](docs/T3_FEATURE_MAP.md)
 - [Adding a provider](docs/ADD_PROVIDER.md)
+- [Provider research](docs/research/providers.md)
+- [Codex App Server research](docs/research/codex-app-server.md)
+- [T3 Code feature map](docs/T3_FEATURE_MAP.md)
 - [UX mockups](docs/ux/index.html)
+- [Changelog](CHANGELOG.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Scope of v0.1.0
 
-Must-haves and should-haves are tracked in the phase plan and `docs/PROGRESS.md`. Explicit
-**non-goals**: an IDE-grade editor, cloud sync, multi-user mode, bypassing provider limits or
-terms, telemetry. HiveRoute never reads or copies your Codex credentials; it invokes the
-official CLI and its app-server.
+Explicit **non-goals**: an IDE-grade editor, cloud sync, multi-user mode, bypassing provider
+limits or terms, telemetry. HiveRoute never reads or copies your Codex credentials; it invokes
+the official CLI and its app-server.
 
 ## Licence
 

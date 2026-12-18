@@ -18,11 +18,14 @@ third-party code is recorded here. Status values: Accepted, Superseded, Proposed
   with macOS/Linux support. The core must run headless for CLI, TUI, desktop and future
   web/mobile clients.
 - **Decision:** Rust workspace. One `hive` binary contains subcommands over shared library
-  crates. Persistence is SQLite (WAL + FTS5), append-only migrations. No async runtime is
-  required in pure policy crates; the core uses Tokio for process I/O and the loopback server.
-- **Consequences:** Fast cold start, single distributable, memory-safe parsing. UI is decoupled
-  through a versioned protocol; Tauri uses the same binary/core. Build matrix must cover
-  Windows, macOS and Linux.
+  crates. Persistence is SQLite (WAL + FTS5), append-only migrations. Pure policy crates
+  (`hive-router`, rule classifier, most of `hive-security`) perform no I/O. The core uses a
+  synchronous, thread-based runtime (no Tokio): provider reader threads, bounded channels,
+  explicit timeouts, and OS process-tree guards for cancellation.
+- **Consequences:** Fast cold start, single distributable, memory-safe parsing, predictable
+  cancellation. Avoiding Tokio keeps the dependency tree and binary smaller; concurrency is
+  explicit through threads and SQLite WAL. UI is decoupled through a versioned protocol; Tauri
+  uses the same core. Build matrix covers Windows, macOS and Linux.
 
 ## ADR-0003: Desktop stack — Tauri 2 + Svelte + Vite
 
@@ -83,7 +86,44 @@ third-party code is recorded here. Status values: Accepted, Superseded, Proposed
 ## ADR-0008: Local models are optional lower-tier executors
 
 - **Context:** Local models provide zero-limit fallback but vary in tool calling and context.
-- **Decision:** Provider probes capabilities and runs a small benchmark on connect. Router only
-  assigns tasks whose required capabilities are satisfied. Local concurrency defaults to 1,
-  idle unload is configurable, and "do not disturb" pauses local work when configured.
-- **Consequences:** No hard dependency on Ollama/LM Studio; tests use local fake endpoints.
+- **Decision:** Provider probes capabilities and exposes runtime catalog data; the router only
+  assigns tasks whose required capabilities are satisfied. Local endpoints are discovered on
+  standard loopback ports and modeled as zero-cost candidates. Local concurrency/benchmark/DND
+  knobs exist in config.
+- **Consequences:** No hard dependency on Ollama/LM Studio; tests use local fake HTTP servers.
+  **v0.1.0 gap:** automatic connect benchmark, strength downgrade after poor benchmark and
+  enforcing local concurrency/DND pauses are not implemented yet; they are tracked in
+  `docs/PROGRESS.md`.
+
+## ADR-0009: Provider adapters over existing CLIs and plain HTTP endpoints
+
+- **Context:** Only Codex has a documented bidirectional agent protocol (App Server). OpenCode,
+  Claude Code and arbitrary ACP agents already manage auth, tools and model access; raw
+  OpenAI-compatible endpoints expose chat completions only.
+- **Decision:** Wrap OpenCode and Claude Code as child processes with their documented
+  non-interactive JSON streaming modes and explicit model/effort arguments, never reading their
+  credential files. Implement a focused ACP JSON-RPC stdio client (initialize, session/new,
+  session/prompt, streaming updates, permission requests, cancel). Implement a plain
+  OpenAI-compatible/local HTTP provider with `/models`, SSE streaming and vision parts for local
+  and paid-API fallback plus classifier use. Keys are resolved by name from the OS credential
+  store and held only in memory.
+- **Consequences:** Deterministic contract tests use fake Node scripts and loopback HTTP servers.
+  OpenCode exposes a runtime model list (`opencode models`); Claude Code and ACP have no
+  standard list call, so their catalogs are supplied through `HIVE_CLAUDE_MODELS` /
+  `HIVE_ACP_MODELS`. The raw HTTP provider does not implement an agentic tool-execution loop in
+  v0.1.0 and is documented as a gap for coding fallback.
+
+## ADR-0010: Reserve policy is a soft cap with doubled cost pressure
+
+- **Context:** An earlier draft hard-blocked medium/high tiers whenever weekly remaining fell
+  below `reserve_pct`. That can prevent urgent-complexity work from reaching a capable model and
+  makes the policy discontinuous at the threshold.
+- **Decision:** When weekly remaining < `reserve_pct` (default 15%) for a non-urgent task, cap
+  the *required* tier at `low` and double the cost penalty for every candidate. Higher tiers
+  remain eligible and win only when their capability/quality advantage outweighs the extra cost.
+  At/below `critical_limit_pct` the router still chooses the best available candidate but sets
+  `fallback_required = true`; at/below `hard_stop_pct` subscription candidates are excluded.
+  Every branch is recorded in the trace (`reserve_downgrade`, `critical_limit`, `hard_stop`).
+- **Consequences:** Expected cost is monotonic and continuous around the reserve boundary, and
+  the trace explains downgrades. `docs/ROUTER_POLICY.md`, router tests and this ADR are the source
+  of truth; earlier hard-block wording is superseded.

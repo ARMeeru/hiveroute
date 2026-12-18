@@ -4,8 +4,10 @@
 граф задач (DAG), параллельно запускает агентов в изолированных git worktree и для каждой
 задачи выбирает модель и effort по сложности, остаткам лимитов и накопленной статистике.
 
-> Статус: v0.1.0 в активной разработке. Честный список готового и пробелов — в
+> Статус: **v0.1.0**. Честный список готового, измерений и пробелов — в
 > [`docs/PROGRESS.md`](docs/PROGRESS.md).
+
+![Рабочий стол HiveRoute](docs/ux/screenshots/workspace-ru-dark.png)
 
 ## Что умеет
 
@@ -22,15 +24,101 @@
 
 ## Быстрый старт
 
+Требования: Rust 1.85+ (проверено на 1.99), Node 20+/pnpm 9+, `git`. Опционально: `codex` CLI
+и зависимости Tauri.
+
 ```powershell
+git clone https://github.com/endeprys/hiveroute.git
+cd hiveroute
 cargo build --release -p hive-cli
-cargo run -p hive-cli -- doctor
-cargo run -p hive-cli -- eval
-cargo run -p hive-cli -- run --provider fake "Исправить падающий тест"
-cargo run -p hive-cli -- swarm plan "Добавить экспорт CSV с тестами"
+
+# офлайн-демо, провайдер не нужен
+.\target\release\hive.exe run --provider fake "Исправить падающий тест"
+
+# диагностика, провайдеры, оценка классификатора
+.\target\release\hive.exe doctor
+.\target\release\hive.exe providers
+.\target\release\hive.exe eval
+
+# реальные провайдеры (нужен их собственный официальный логин)
+.\target\release\hive.exe run --provider codex "Добавить экспорт CSV с тестами"
+.\target\release\hive.exe run --provider auto "Отрефакторить модуль парсера"
+
+# рой: план и запуск
+.\target\release\hive.exe swarm plan "Добавить экспорт CSV с тестами"
+.\target\release\hive.exe swarm run --provider fake --ci "Добавить экспорт CSV с тестами"
+
+# другие интерфейсы
+.\target\release\hive.exe tui
+.\target\release\hive.exe stats
+.\target\release\hive.exe explain <turn-id>
 ```
 
-Интерфейс: `hive` (CLI/TUI) и `apps/desktop` (Tauri 2 + Svelte). Подробности — в `docs/`.
+Выбор провайдера:
+
+- `--provider auto` (по умолчанию) подключает всё доступное: Codex (если установлен и выполнен
+  вход), записи `[providers.openai_compat]` из `hive.toml` (API-ключ ищется по имени ключа в
+  системном хранилище), запущенные локальные endpoint'ы (`local:ollama`, `local:lm-studio`,
+  `local:llama-cpp`), OpenCode, Claude Code и настроенные `[providers.acp]` агенты.
+- `--provider fake` — детерминированный офлайн-провайдер для тестов и демо.
+- `--provider codex`, `opencode`, `claude-code`, `local`, `openai-compat:<name>`,
+  `local:<name>`, `acp:<name>` фиксируют одного провайдера.
+
+У Claude Code нет команды списка моделей, поэтому для автоматического каталога задайте
+`HIVE_CLAUDE_MODELS` (id через запятую). Для ACP-агентов аналогично `HIVE_ACP_MODELS`.
+
+### Десктоп (Tauri 2 + Svelte 5)
+
+```powershell
+cd apps\desktop
+pnpm install
+pnpm dev                  # превью в браузере на mock-bridge
+pnpm test                 # 37 тестов Vitest + axe
+pnpm run check            # svelte-check
+pnpm build                # статическая сборка фронтенда
+pnpm tauri dev            # нативное окно (нужны зависимости Tauri)
+pnpm tauri build          # установщики (в v0.1.0 не собирались в CI)
+```
+
+Tauri-оболочка предоставляет webview только одну узкую команду `hive_cli(args)`, которая
+запускает локальный бинарник `hive` (переопределяется через `HIVE_BIN`). Плагины shell/fs/network
+не выданы; CSP ограничен self/IPC/loopback.
+
+Скриншоты (тёмная/светлая тема, EN/RU, ширина 390px, ошибка входа, пустая доска, статистика,
+диагностика, настройки) лежат в [`docs/ux/screenshots/`](docs/ux/screenshots/), кликабельные
+макеты — в [`docs/ux/index.html`](docs/ux/index.html).
+
+## Что вошло в v0.1.0
+
+- **Роутер:** чистая детерминированная политика по tier/возможностям; давление лимитов из
+  окон 300/10080 минут; мягкий резерв (потолок required tier = low и двойной весовой
+  коэффициент стоимости); флаг критического лимита и fallback; жёсткий стоп; гистерезис;
+  ограниченное исследование с seed; полный trace.
+- **Классификатор:** правила + 68 размеченных задач и 9 ловушек; опциональный локальный
+  LLM-классификатор с таймаутом и проверкой JSON; `hive eval`.
+- **Провайдеры:** Codex App Server (официальный логин, явные model/effort в каждом ходе,
+  approvals, лимиты); OpenCode CLI; Claude Code CLI; ACP-клиент по stdio; OpenAI-совместимый и
+  локальный HTTP-провайдер с SSE; fake; обнаружение (включая WSL).
+- **Ядро:** SQLite WAL + FTS5, миграции только дописыванием (v1–v3), рой (DAG, заявки,
+  worktree, очередь слияния, доска, resume/stop), верификация и откат, очередь, replay,
+  статистика, hooks, реестр MCP, абстракция хранилища ключей, резервная копия чужих
+  неотслеживаемых файлов, loopback WebSocket (handshake/auth).
+- **Безопасность:** политики команд/сети, контроль путей, поиск и маскирование секретов,
+  обёртка недоверенного контента, оценка риска approvals, хэш-цепочка аудита.
+- **Repo-index:** приоритет инструкций (`.hive/instructions.md` > `AGENTS.md` > `CLAUDE.md`),
+  упоминания `@file`/`@folder`/`@git`/`@url`/`@thread`, инкрементальная карта репозитория,
+  память проекта.
+- **CLI/TUI:** `run`, `doctor`, `providers`, `limits`, `stats`, `eval`, `explain`, `queue`,
+  `replay`, `thread`, `attach`, `swarm`, `config`, `mcp`, `protocol`, `completions`, `tui`;
+  JSON/CI режимы; коды выхода 0–4; TUI на ratatui.
+- **Десктоп:** Svelte 5 workspace (карточки/DAG/список/таймлайн), композер с планом и оценкой,
+  инспектор, статистика, решения роутера с trace, диагностика, настройки, мастер первого
+  запуска, палитра команд, горячие клавиши, пустые/ошибочные состояния, EN/RU,
+  тёмная/светлая/системная тема.
+
+Подробности и известные пробелы (агентный tool-loop для «сырых» OpenAI-совместимых endpoint'ов,
+выбор профиля Codex, бенчмарк/DND локальных моделей, живые тесты Codex и установщик Tauri,
+fuzz/mutation) — в [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Важно
 

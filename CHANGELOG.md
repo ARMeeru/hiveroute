@@ -6,6 +6,13 @@ All notable changes to HiveRoute are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Russian localization for the CLI/TUI**: `hive --lang ru` (or `HIVE_LANG=ru`, or
+  `[ui] language = "ru"` in `hive.toml`) translates human-facing CLI and `hive tui` text to
+  Russian. Precedence is flag > environment > config; English stays the default. JSON, CSV and
+  protocol output are unchanged.
+
 ### Changed
 
 - **CLI/TUI redesign**: human-facing CLI output now uses rounded panels, 256-colour status

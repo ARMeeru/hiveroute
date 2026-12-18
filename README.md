@@ -78,6 +78,11 @@ same visual language. `NO_COLOR=1` or `HIVE_PLAIN=1` switches to clean ASCII (au
 piped/in CI); `--json` output is unchanged for scripts. `hive tui` is a live ratatui dashboard
 with animated status, task progress bars, limit gauges and tabs for agents/limits/approvals/stats.
 
+Interface language: English is the default. `hive --lang ru` (or `HIVE_LANG=ru`) switches
+human-facing CLI and TUI text to Russian, and `[ui] language = "ru"` in `hive.toml` sets it
+persistently. Precedence is flag > environment > config. JSON, CSV and protocol output are never
+translated.
+
 Provider selection:
 
 - `--provider auto` (default) registers every usable provider: Codex when installed/logged in,

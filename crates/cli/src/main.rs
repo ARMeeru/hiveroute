@@ -1,5 +1,6 @@
 //! `hive` — HiveRoute command line interface and TUI.
 
+mod i18n;
 mod present;
 mod tui;
 mod ui;
@@ -92,6 +93,9 @@ type CliResult<T> = Result<T, CliError>;
 #[derive(Parser, Debug)]
 #[command(name = "hive", version, about = "HiveRoute — local-first swarm orchestrator with explainable model routing", long_about = None)]
 struct Cli {
+    /// Human output language: en or ru (defaults to [ui] language from hive.toml)
+    #[arg(long, global = true, env = "HIVE_LANG", value_name = "LANG")]
+    lang: Option<String>,
     #[command(subcommand)]
     command: Command,
 }
@@ -371,23 +375,46 @@ impl ApprovalHandler for HumanApprovalHandler {
     fn decide(&mut self, prompt: &ApprovalPrompt) -> hive_providers::ApprovalDecision {
         ui::pause_animation();
         eprintln!();
-        eprintln!(
-            "Approval requested: kind={} risk={:?} policy={:?}",
-            prompt.kind.as_str(),
-            prompt.risk,
-            prompt.policy_action
-        );
+        if i18n::is_ru() {
+            eprintln!(
+                "Запрошено подтверждение: тип={} риск={:?} политика={:?}",
+                prompt.kind.as_str(),
+                prompt.risk,
+                prompt.policy_action
+            );
+        } else {
+            eprintln!(
+                "Approval requested: kind={} risk={:?} policy={:?}",
+                prompt.kind.as_str(),
+                prompt.risk,
+                prompt.policy_action
+            );
+        }
         eprintln!("  {}", prompt.summary);
         if let Some(cmd) = &prompt.command {
-            eprintln!("  command: {cmd}");
+            eprintln!("  {} {cmd}", i18n::t("command:", "команда:"));
         }
-        eprintln!("  reason: {}", prompt.policy_reason);
+        eprintln!(
+            "  {} {}",
+            i18n::t("reason:", "причина:"),
+            prompt.policy_reason
+        );
         if let Some(diff) = &prompt.diff {
             if !diff.trim().is_empty() {
-                eprintln!("  diff:\n{}", diff.chars().take(2000).collect::<String>());
+                eprintln!(
+                    "  {}:\n{}",
+                    i18n::t("diff", "изменения"),
+                    diff.chars().take(2000).collect::<String>()
+                );
             }
         }
-        eprint!("Allow? [y]es / [N]o / [s]ession: ");
+        eprint!(
+            "{}",
+            i18n::t(
+                "Allow? [y]es / [N]o / [s]ession: ",
+                "Разрешить? [y] да / [N] нет / [s] сессия: "
+            )
+        );
         let _ = io::stderr().flush();
         let mut line = String::new();
         let decision = if io::stdin().read_line(&mut line).is_err() {
@@ -405,8 +432,13 @@ impl ApprovalHandler for HumanApprovalHandler {
 }
 
 fn current_dir() -> CliResult<PathBuf> {
-    std::env::current_dir()
-        .map_err(|e| CliError::failed(format!("cannot determine current directory: {e}")))
+    std::env::current_dir().map_err(|e| {
+        CliError::failed(if i18n::is_ru() {
+            format!("не удалось определить текущий каталог: {e}")
+        } else {
+            format!("cannot determine current directory: {e}")
+        })
+    })
 }
 
 fn project_dir(dir: Option<&PathBuf>) -> CliResult<PathBuf> {
@@ -415,10 +447,11 @@ fn project_dir(dir: Option<&PathBuf>) -> CliResult<PathBuf> {
         None => current_dir()?,
     };
     if !p.is_dir() {
-        return Err(CliError::env(format!(
-            "project directory does not exist: {}",
-            p.display()
-        )));
+        return Err(CliError::env(if i18n::is_ru() {
+            format!("каталог проекта не существует: {}", p.display())
+        } else {
+            format!("project directory does not exist: {}", p.display())
+        }));
     }
     match std::fs::canonicalize(&p) {
         Ok(c) => Ok(c),
@@ -427,7 +460,10 @@ fn project_dir(dir: Option<&PathBuf>) -> CliResult<PathBuf> {
 }
 
 fn load_config_for(dir: Option<&Path>) -> CliResult<AppConfig> {
-    AppConfig::load(dir).map_err(CliError::from)
+    let config = AppConfig::load(dir).map_err(CliError::from)?;
+    // CLI flag / HIVE_LANG win; config only fills in when neither was given.
+    i18n::set_config_lang(&config.ui.language);
+    Ok(config)
 }
 
 fn register_openai_compat(
@@ -533,9 +569,10 @@ fn build_registry(
     let register_codex = |reg: &mut ProviderRegistry| -> CliResult<()> {
         let detection = discovery::detect_codex();
         if !detection.installed {
-            return Err(CliError::env(
+            return Err(CliError::env(i18n::t(
                 "Codex CLI was not found. Install it and run `codex login`, or use `--provider fake` for an offline demo.",
-            ));
+                "Codex CLI не найден. Установите его и выполните `codex login` или используйте `--provider fake` для офлайн-демо.",
+            )));
         }
         let mut cfg = CodexProviderConfig::real();
         cfg.request_timeout = Duration::from_secs(config.router.event_timeout_secs.clamp(5, 20));
@@ -548,14 +585,21 @@ fn build_registry(
         match provider.auth_state() {
             AuthState::LoggedIn { .. } => {}
             AuthState::NotLoggedIn => {
-                return Err(CliError::env(
+                return Err(CliError::env(i18n::t(
                     "Codex is not logged in. Run `codex login` (official login) and retry, or use `--provider fake`.",
-                ));
+                    "Codex не выполнил вход. Выполните `codex login` (официальный вход) и повторите или используйте `--provider fake`.",
+                )));
             }
             AuthState::Unknown(msg) => {
-                return Err(CliError::env(format!(
-                    "Could not determine Codex login state: {msg}. Run `hive doctor` for details."
-                )));
+                return Err(CliError::env(if i18n::is_ru() {
+                    format!(
+                        "Не удалось определить состояние входа Codex: {msg}. Выполните `hive doctor` для подробностей."
+                    )
+                } else {
+                    format!(
+                        "Could not determine Codex login state: {msg}. Run `hive doctor` for details."
+                    )
+                }));
             }
         }
         reg.register(Box::new(provider)).map_err(CliError::from)
@@ -577,8 +621,12 @@ fn build_registry(
             let mut provider = FakeProvider::new("fake");
             if let Ok(behavior) = std::env::var("HIVE_FAKE_BEHAVIOR") {
                 provider = match behavior.as_str() {
-                    "rate_limit" => provider.with_script(FakeScript::new([FakeBehavior::RateLimit])),
-                    "fail" => provider.with_behavior(FakeBehavior::Fail("fake provider failure".into())),
+                    "rate_limit" => {
+                        provider.with_script(FakeScript::new([FakeBehavior::RateLimit]))
+                    }
+                    "fail" => {
+                        provider.with_behavior(FakeBehavior::Fail("fake provider failure".into()))
+                    }
                     "approval" => provider.with_behavior(FakeBehavior::NeedsApproval {
                         command: "cargo test --workspace".into(),
                         allow_response: "Approved and done".into(),
@@ -610,20 +658,32 @@ fn build_registry(
             count += register_discovered_local(&mut reg, config)?;
             count += register_cli_agents(&mut reg, config)?;
             if count == 0 {
-                return Err(CliError::env(format!(
-                    "No usable provider found ({}). Use `--provider fake` for an offline demo or configure [providers.openai_compat] / a local endpoint.",
-                    notes.join("; ")
-                )));
+                return Err(CliError::env(if i18n::is_ru() {
+                    format!(
+                        "Не найден доступный провайдер ({}). Используйте `--provider fake` для офлайн-демо или настройте [providers.openai_compat] / локальную конечную точку.",
+                        notes.join("; ")
+                    )
+                } else {
+                    format!(
+                        "No usable provider found ({}). Use `--provider fake` for an offline demo or configure [providers.openai_compat] / a local endpoint.",
+                        notes.join("; ")
+                    )
+                }));
             }
             Ok((reg, None))
         }
         "local" => {
             if register_discovered_local(&mut reg, config)? == 0 {
-                return Err(CliError::env(
+                return Err(CliError::env(i18n::t(
                     "No local OpenAI-compatible endpoint is listening on 127.0.0.1:11434, :1234 or :8080.",
-                ));
+                    "Ни одна локальная OpenAI-совместимая конечная точка не слушает 127.0.0.1:11434, :1234 или :8080.",
+                )));
             }
-            let pin = if reg.len() == 1 { reg.ids().into_iter().next() } else { None };
+            let pin = if reg.len() == 1 {
+                reg.ids().into_iter().next()
+            } else {
+                None
+            };
             Ok((reg, pin))
         }
         other if other.starts_with("openai-compat:") || other.starts_with("local:") => {
@@ -635,26 +695,41 @@ fn build_registry(
                     .iter()
                     .find(|p| p.name == name && p.enabled)
                     .ok_or_else(|| {
-                        CliError::env(format!(
-                            "No enabled [providers.openai_compat] entry named {name:?}."
-                        ))
+                        CliError::env(if i18n::is_ru() {
+                            format!(
+                                "Нет включённой записи [providers.openai_compat] с именем {name:?}."
+                            )
+                        } else {
+                            format!("No enabled [providers.openai_compat] entry named {name:?}.")
+                        })
                     })?;
                 register_openai_compat(&mut reg, config, entry)?;
                 Ok((reg, Some(other.to_string())))
             } else {
                 let name = other.trim_start_matches("local:");
-                let (_, port, open) = hive_providers::probe_local_endpoints(Duration::from_millis(120))
-                    .into_iter()
-                    .find(|(n, _, _)| n == name)
-                    .ok_or_else(|| CliError::env(format!("Unknown local provider {name:?}.")))?;
+                let (_, port, open) =
+                    hive_providers::probe_local_endpoints(Duration::from_millis(120))
+                        .into_iter()
+                        .find(|(n, _, _)| n == name)
+                        .ok_or_else(|| {
+                            CliError::env(if i18n::is_ru() {
+                                format!("Неизвестный локальный провайдер {name:?}.")
+                            } else {
+                                format!("Unknown local provider {name:?}.")
+                            })
+                        })?;
                 if !open {
-                    return Err(CliError::env(format!(
-                        "Local endpoint {name} is not listening on port {port}."
-                    )));
+                    return Err(CliError::env(if i18n::is_ru() {
+                        format!("Локальная конечная точка {name} не слушает порт {port}.")
+                    } else {
+                        format!("Local endpoint {name} is not listening on port {port}.")
+                    }));
                 }
                 let id = other.to_string();
-                let mut pcfg = CompatProviderConfig::local(format!("http://127.0.0.1:{port}/v1"), id.clone());
-                pcfg.request_timeout = Duration::from_secs(config.router.turn_timeout_secs.clamp(5, 120));
+                let mut pcfg =
+                    CompatProviderConfig::local(format!("http://127.0.0.1:{port}/v1"), id.clone());
+                pcfg.request_timeout =
+                    Duration::from_secs(config.router.turn_timeout_secs.clamp(5, 120));
                 reg.register(Box::new(OpenAiCompatProvider::new(pcfg)))
                     .map_err(CliError::from)?;
                 Ok((reg, Some(id)))
@@ -663,9 +738,10 @@ fn build_registry(
         "opencode" => {
             let cfg = CliAgentConfig::opencode();
             if !discovery::detect_command(&cfg.command).installed {
-                return Err(CliError::env(
+                return Err(CliError::env(i18n::t(
                     "OpenCode CLI not found. Install it and run `opencode auth login`.",
-                ));
+                    "OpenCode CLI не найден. Установите его и выполните `opencode auth login`.",
+                )));
             }
             reg.register(Box::new(OpenCodeProvider::new(cfg)))
                 .map_err(CliError::from)?;
@@ -674,9 +750,10 @@ fn build_registry(
         "claude-code" | "claude" => {
             let cfg = CliAgentConfig::claude_code();
             if !discovery::detect_command(&cfg.command).installed {
-                return Err(CliError::env(
+                return Err(CliError::env(i18n::t(
                     "Claude Code CLI not found. Install it and run `claude` login once.",
-                ));
+                    "Claude Code CLI не найден. Установите его и один раз выполните вход через `claude`.",
+                )));
             }
             reg.register(Box::new(ClaudeCodeProvider::new(cfg)))
                 .map_err(CliError::from)?;
@@ -690,20 +767,31 @@ fn build_registry(
                 .iter()
                 .find(|p| p.name == name && p.enabled && !p.command.is_empty())
                 .ok_or_else(|| {
-                    CliError::env(format!(
-                        "No enabled [providers.acp] entry named {name:?} with a command."
-                    ))
+                    CliError::env(if i18n::is_ru() {
+                        format!(
+                            "Нет включённой записи [providers.acp] с именем {name:?} и командой."
+                        )
+                    } else {
+                        format!("No enabled [providers.acp] entry named {name:?} with a command.")
+                    })
                 })?;
             let id = other.to_string();
             let mut cfg = AcpProviderConfig::new(entry.command.iter().cloned());
-            cfg.request_timeout = Duration::from_secs(config.router.event_timeout_secs.clamp(5, 60));
+            cfg.request_timeout =
+                Duration::from_secs(config.router.event_timeout_secs.clamp(5, 60));
             reg.register(Box::new(AcpProvider::new(id.clone(), cfg)))
                 .map_err(CliError::from)?;
             Ok((reg, Some(id)))
         }
-        other => Err(CliError::env(format!(
-            "Provider {other:?} is not available. Use `--provider auto`, `fake`, `codex`, `opencode`, `claude-code`, `local`, `openai-compat:<name>`, `local:<name>` or `acp:<name>`."
-        ))),
+        other => Err(CliError::env(if i18n::is_ru() {
+            format!(
+                "Провайдер {other:?} недоступен. Используйте `--provider auto`, `fake`, `codex`, `opencode`, `claude-code`, `local`, `openai-compat:<name>`, `local:<name>` или `acp:<name>`."
+            )
+        } else {
+            format!(
+                "Provider {other:?} is not available. Use `--provider auto`, `fake`, `codex`, `opencode`, `claude-code`, `local`, `openai-compat:<name>`, `local:<name>` or `acp:<name>`."
+            )
+        })),
     }
 }
 
@@ -755,31 +843,54 @@ fn cmd_run(args: RunArgs) -> CliResult<i32> {
     }
     opts.verify = !args.no_verify;
     if !args.json {
+        let mode_value = mode.unwrap_or(config.router.mode);
         ui::print_header(
-            "Task run",
-            &format!(
-                "provider {} · routing mode {:?} · project {}",
-                args.provider,
-                mode.unwrap_or(config.router.mode),
-                root.display()
-            ),
+            i18n::t("Task run", "Запуск задачи"),
+            &if i18n::is_ru() {
+                format!(
+                    "провайдер {} · режим маршрутизации {:?} · проект {}",
+                    args.provider,
+                    mode_value,
+                    root.display()
+                )
+            } else {
+                format!(
+                    "provider {} · routing mode {:?} · project {}",
+                    args.provider,
+                    mode_value,
+                    root.display()
+                )
+            },
         );
-        println!("  {} {}", ui::muted("goal:"), ui::bold(ui::white(&goal)));
+        println!(
+            "  {} {}",
+            ui::muted(i18n::t("goal:", "цель:")),
+            ui::bold(ui::white(&goal))
+        );
         if let Some(m) = &args.model {
-            println!("  {} {}", ui::muted("pinned model:"), ui::accent(m));
+            println!(
+                "  {} {}",
+                ui::muted(i18n::t("pinned model:", "закреплённая модель:")),
+                ui::accent(m)
+            );
         }
         if let Some(e) = &args.effort {
-            println!("  {} {}", ui::muted("pinned effort:"), ui::accent(e));
+            println!(
+                "  {} {}",
+                ui::muted(i18n::t("pinned effort:", "закреплённое усилие:")),
+                ui::accent(e)
+            );
         }
         println!();
     }
     let spinner = if args.json {
         None
     } else {
-        Some(ui::Spinner::start(format!(
-            "Routing and executing via {} ...",
-            args.provider
-        )))
+        Some(ui::Spinner::start(if i18n::is_ru() {
+            format!("Маршрутизация и выполнение через {} ...", args.provider)
+        } else {
+            format!("Routing and executing via {} ...", args.provider)
+        }))
     };
     let report = if args.ci {
         run_task(&store, &config, &reg, &opts, &mut DenyAllApprovals)?
@@ -808,7 +919,10 @@ fn cmd_doctor(json_out: bool) -> CliResult<i32> {
     let spinner = if json_out {
         None
     } else {
-        Some(ui::Spinner::start("Running environment diagnostics ..."))
+        Some(ui::Spinner::start(i18n::t(
+            "Running environment diagnostics ...",
+            "Запуск диагностики окружения ...",
+        )))
     };
 
     checks.push(check(
@@ -998,15 +1112,26 @@ fn cmd_doctor(json_out: bool) -> CliResult<i32> {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
         ui::print_header(
-            "Doctor",
-            &format!(
-                "v{} · protocol v{} · profile {} · network {} · mode {:?}",
-                env!("CARGO_PKG_VERSION"),
-                hive_protocol::PROTOCOL_VERSION,
-                config.security.profile,
-                config.security.network_policy,
-                config.router.mode
-            ),
+            i18n::t("Doctor", "Диагностика"),
+            &if i18n::is_ru() {
+                format!(
+                    "v{} · протокол v{} · профиль {} · сеть {} · режим {:?}",
+                    env!("CARGO_PKG_VERSION"),
+                    hive_protocol::PROTOCOL_VERSION,
+                    config.security.profile,
+                    config.security.network_policy,
+                    config.router.mode
+                )
+            } else {
+                format!(
+                    "v{} · protocol v{} · profile {} · network {} · mode {:?}",
+                    env!("CARGO_PKG_VERSION"),
+                    hive_protocol::PROTOCOL_VERSION,
+                    config.security.profile,
+                    config.security.network_policy,
+                    config.router.mode
+                )
+            },
         );
         present::doctor_report(
             &checks,
@@ -1116,8 +1241,11 @@ fn cmd_providers(json_out: bool) -> CliResult<i32> {
         println!("{}", serde_json::to_string_pretty(&list)?);
     } else {
         ui::print_header(
-            "Providers",
-            "runtime availability · model catalogs are read from each provider at runtime",
+            i18n::t("Providers", "Провайдеры"),
+            i18n::t(
+                "runtime availability · model catalogs are read from each provider at runtime",
+                "доступность во время работы · каталоги моделей читаются у каждого провайдера при запуске",
+            ),
         );
         present::providers_report(&list);
     }
@@ -1133,9 +1261,10 @@ fn query_limits(provider: &str) -> CliResult<hive_providers::UsageSnapshot> {
         "codex" | "auto" => {
             let det = discovery::detect_codex();
             if !det.installed {
-                return Err(CliError::env(
+                return Err(CliError::env(i18n::t(
                     "Codex CLI not found; run `hive doctor` or `--provider fake`.",
-                ));
+                    "Codex CLI не найден; выполните `hive doctor` или `--provider fake`.",
+                )));
             }
             let mut cfg = CodexProviderConfig::real();
             cfg.request_timeout = Duration::from_secs(12);
@@ -1148,9 +1277,11 @@ fn query_limits(provider: &str) -> CliResult<hive_providers::UsageSnapshot> {
             p.usage()?
         }
         other => {
-            return Err(CliError::env(format!(
-                "Unsupported provider for limits: {other}"
-            )))
+            return Err(CliError::env(if i18n::is_ru() {
+                format!("Провайдер не поддерживает лимиты: {other}")
+            } else {
+                format!("Unsupported provider for limits: {other}")
+            }))
         }
     })
 }
@@ -1166,9 +1297,11 @@ fn cmd_limits(provider: &str, json_out: bool, watch: bool, interval: u64) -> Cli
     }
     let mut previous: Option<hive_providers::UsageSnapshot> = None;
     loop {
-        let spinner = Some(ui::Spinner::start(format!(
-            "Reading {provider} rate-limit windows ..."
-        )));
+        let spinner = Some(ui::Spinner::start(if i18n::is_ru() {
+            format!("Чтение окон лимитов {provider} ...")
+        } else {
+            format!("Reading {provider} rate-limit windows ...")
+        }));
         let usage = query_limits(provider)?;
         drop(spinner);
         if watch {
@@ -1182,12 +1315,19 @@ fn cmd_limits(provider: &str, json_out: bool, watch: bool, interval: u64) -> Cli
         println!();
         println!(
             "  {}",
-            ui::muted(format!(
-                "auto-refresh every {}s · Ctrl+C to exit",
-                interval.max(1)
-            ))
+            ui::muted(if i18n::is_ru() {
+                format!(
+                    "автообновление каждые {}с · Ctrl+C для выхода",
+                    interval.max(1)
+                )
+            } else {
+                format!("auto-refresh every {}s · Ctrl+C to exit", interval.max(1))
+            })
         );
-        ui::countdown(interval.max(1), "next refresh");
+        ui::countdown(
+            interval.max(1),
+            i18n::t("next refresh", "следующее обновление"),
+        );
     }
     Ok(EXIT_OK)
 }
@@ -1205,8 +1345,11 @@ fn cmd_stats(json_out: bool, csv: bool) -> CliResult<i32> {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
         ui::print_header(
-            "Statistics",
-            "turns by model × tier × task type · savings vs always-high",
+            i18n::t("Statistics", "Статистика"),
+            i18n::t(
+                "turns by model × tier × task type · savings vs always-high",
+                "ходы по модели × уровню × типу задачи · экономия против always-high",
+            ),
         );
         present::stats_report(&report);
     }
@@ -1214,9 +1357,12 @@ fn cmd_stats(json_out: bool, csv: bool) -> CliResult<i32> {
 }
 
 fn cmd_eval(json_out: bool) -> CliResult<i32> {
-    let dir = fixtures_dir()
-        .map(|f| f.join("tasks"))
-        .ok_or_else(|| CliError::env("fixtures/tasks not found; set HIVE_FIXTURES_DIR"))?;
+    let dir = fixtures_dir().map(|f| f.join("tasks")).ok_or_else(|| {
+        CliError::env(i18n::t(
+            "fixtures/tasks not found; set HIVE_FIXTURES_DIR",
+            "fixtures/tasks не найдены; задайте HIVE_FIXTURES_DIR",
+        ))
+    })?;
     let tasks = load_eval_set(&dir)?;
     let report = evaluate(&tasks, &RuleClassifier::new());
     let passed = report.passing_thresholds();
@@ -1246,41 +1392,62 @@ fn cmd_explain(turn_id: &str, json_out: bool) -> CliResult<i32> {
     let decision = match store.get_router_decision_json(turn_id) {
         Ok(d) => d,
         Err(hive_core::CoreError::NotFound(_)) => {
-            return Err(CliError::failed(format!("turn {turn_id} not found")))
+            return Err(CliError::failed(if i18n::is_ru() {
+                format!("ход {turn_id} не найден")
+            } else {
+                format!("turn {turn_id} not found")
+            }))
         }
         Err(e) => return Err(CliError::from(e)),
     };
     if json_out {
         println!("{}", serde_json::to_string_pretty(&decision)?);
     } else {
-        println!("Router decision for turn {turn_id}");
+        if i18n::is_ru() {
+            println!("Решение маршрутизатора для хода {turn_id}");
+        } else {
+            println!("Router decision for turn {turn_id}");
+        }
         println!(
-            "  provider/model: {} / {}",
+            "  {} {} / {}",
+            i18n::t("provider/model:", "провайдер/модель:"),
             decision["provider"].as_str().unwrap_or("?"),
             decision["model"].as_str().unwrap_or("?")
         );
         println!(
-            "  effort/tier:    {} / {}",
+            "  {}    {} / {}",
+            i18n::t("effort/tier:", "усилие/уровень:"),
             decision["effort"].as_str().unwrap_or("?"),
             decision["tier"].as_str().unwrap_or("?")
         );
         println!(
-            "  reason:         {}",
+            "  {}         {}",
+            i18n::t("reason:", "причина:"),
             decision["reason"].as_str().unwrap_or("?")
         );
         println!(
-            "  confidence:     {:.2}",
+            "  {}     {:.2}",
+            i18n::t("confidence:", "уверенность:"),
             decision["confidence"].as_f64().unwrap_or(0.0)
         );
-        println!(
-            "  estimated cost: expected {:.2}% (range {:.2}–{:.2}%)",
-            decision["estCost"]["expectedPct"].as_f64().unwrap_or(0.0),
-            decision["estCost"]["lowPct"].as_f64().unwrap_or(0.0),
-            decision["estCost"]["highPct"].as_f64().unwrap_or(0.0)
-        );
+        if i18n::is_ru() {
+            println!(
+                "  оценка стоимости: ожидалось {:.2}% (диапазон {:.2}–{:.2}%)",
+                decision["estCost"]["expectedPct"].as_f64().unwrap_or(0.0),
+                decision["estCost"]["lowPct"].as_f64().unwrap_or(0.0),
+                decision["estCost"]["highPct"].as_f64().unwrap_or(0.0)
+            );
+        } else {
+            println!(
+                "  estimated cost: expected {:.2}% (range {:.2}–{:.2}%)",
+                decision["estCost"]["expectedPct"].as_f64().unwrap_or(0.0),
+                decision["estCost"]["lowPct"].as_f64().unwrap_or(0.0),
+                decision["estCost"]["highPct"].as_f64().unwrap_or(0.0)
+            );
+        }
         if let Some(alts) = decision["alternatives"].as_array() {
             if !alts.is_empty() {
-                println!("  alternatives:");
+                println!("  {}", i18n::t("alternatives:", "альтернативы:"));
                 for a in alts {
                     println!(
                         "    - {}/{} {} score={:.2} est={:.2}%",
@@ -1294,7 +1461,7 @@ fn cmd_explain(turn_id: &str, json_out: bool) -> CliResult<i32> {
             }
         }
         if let Some(rules) = decision["trace"]["rules"].as_array() {
-            println!("  rules fired:");
+            println!("  {}", i18n::t("rules fired:", "сработавшие правила:"));
             for r in rules {
                 println!(
                     "    - {}: {}",
@@ -1304,7 +1471,7 @@ fn cmd_explain(turn_id: &str, json_out: bool) -> CliResult<i32> {
             }
         }
         if let Some(cands) = decision["trace"]["candidates"].as_array() {
-            println!("  candidate scores:");
+            println!("  {}", i18n::t("candidate scores:", "оценки кандидатов:"));
             for c in cands {
                 println!(
                     "    - {}/{} {} eligible={} score={:.2} rejected={}",
@@ -1318,15 +1485,28 @@ fn cmd_explain(turn_id: &str, json_out: bool) -> CliResult<i32> {
             }
         }
         let trace = &decision["trace"];
-        println!("  limits at decision: tightest_remaining={:.1}% pressure={:.2} reserve={} critical={} hard_stop={}",
-            trace["tightestRemainingPct"].as_f64().unwrap_or(100.0), trace["limitPressure"].as_f64().unwrap_or(0.0),
-            trace["reserveActive"].as_bool().unwrap_or(false), trace["critical"].as_bool().unwrap_or(false), trace["hardStop"].as_bool().unwrap_or(false));
+        println!(
+            "  {} tightest_remaining={:.1}% pressure={:.2} reserve={} critical={} hard_stop={}",
+            i18n::t("limits at decision:", "лимиты на момент решения:"),
+            trace["tightestRemainingPct"].as_f64().unwrap_or(100.0),
+            trace["limitPressure"].as_f64().unwrap_or(0.0),
+            trace["reserveActive"].as_bool().unwrap_or(false),
+            trace["critical"].as_bool().unwrap_or(false),
+            trace["hardStop"].as_bool().unwrap_or(false)
+        );
         if let Some(h) = trace.get("hysteresis").filter(|h| !h.is_null()) {
-            println!("  hysteresis: kept_current={} current_score={:.2} challenger_score={:.2} margin={:.2}",
-                h["keptCurrent"].as_bool().unwrap_or(false), h["currentScore"].as_f64().unwrap_or(0.0), h["challengerScore"].as_f64().unwrap_or(0.0), h["margin"].as_f64().unwrap_or(0.0));
+            println!(
+                "  {} kept_current={} current_score={:.2} challenger_score={:.2} margin={:.2}",
+                i18n::t("hysteresis:", "гистерезис:"),
+                h["keptCurrent"].as_bool().unwrap_or(false),
+                h["currentScore"].as_f64().unwrap_or(0.0),
+                h["challengerScore"].as_f64().unwrap_or(0.0),
+                h["margin"].as_f64().unwrap_or(0.0)
+            );
         }
         println!(
-            "  bandit: fired={} reason={}",
+            "  {} fired={} reason={}",
+            i18n::t("bandit:", "бандит:"),
             trace["bandit"]["fired"].as_bool().unwrap_or(false),
             trace["bandit"]["reason"].as_str().unwrap_or("")
         );
@@ -1346,17 +1526,21 @@ fn cmd_queue(action: QueueAction) -> CliResult<i32> {
             if json_out {
                 println!("{}", serde_json::to_string_pretty(&jobs)?);
             } else if jobs.is_empty() {
-                println!("Queue is empty.");
+                println!("{}", i18n::t("Queue is empty.", "Очередь пуста."));
             } else {
                 for j in &jobs {
                     println!(
-                        "{} task={} status={} due_at={} reason={}",
+                        "{} {}={} {}={} {}={} {}={}",
                         j.id,
+                        i18n::t("task", "задача"),
                         j.task_id,
+                        i18n::t("status", "статус"),
                         j.status,
+                        i18n::t("due_at", "срок"),
                         j.due_at_unix
                             .map(|v| v.to_string())
                             .unwrap_or_else(|| "-".into()),
+                        i18n::t("reason", "причина"),
                         j.reason.clone().unwrap_or_default()
                     );
                 }
@@ -1374,7 +1558,14 @@ fn cmd_queue(action: QueueAction) -> CliResult<i32> {
                 if json_out {
                     println!("{}", json!({"executed": [], "message": "no due jobs"}));
                 } else {
-                    println!("No due jobs (now={now_unix}).");
+                    println!(
+                        "{}",
+                        if i18n::is_ru() {
+                            format!("Нет задач к выполнению (now={now_unix}).")
+                        } else {
+                            format!("No due jobs (now={now_unix}).")
+                        }
+                    );
                 }
                 return Ok(EXIT_OK);
             }
@@ -1410,8 +1601,10 @@ fn cmd_queue(action: QueueAction) -> CliResult<i32> {
             } else {
                 for e in &executed {
                     println!(
-                        "job {} task {} -> {}",
+                        "{} {} {} {} -> {}",
+                        i18n::t("job", "задание"),
                         e["job"].as_str().unwrap_or(""),
+                        i18n::t("task", "задача"),
                         e["task"].as_str().unwrap_or(""),
                         e["status"].as_str().unwrap_or("")
                     );
@@ -1452,21 +1645,32 @@ fn cmd_thread(action: ThreadAction) -> CliResult<i32> {
             if json_out {
                 println!("{}", serde_json::to_string_pretty(&out)?);
             } else if out.is_empty() {
-                println!("No projects yet. Run `hive run --provider fake \"...\"` first.");
+                println!(
+                    "{}",
+                    i18n::t(
+                        "No projects yet. Run `hive run --provider fake \"...\"` first.",
+                        "Проектов пока нет. Сначала выполните `hive run --provider fake \"...\"`.",
+                    )
+                );
             } else {
                 for entry in &out {
                     println!(
-                        "project {} — {}",
+                        "{} {} — {}",
+                        i18n::t("project", "проект"),
                         entry["project"]["id"].as_str().unwrap_or(""),
                         entry["project"]["rootPath"].as_str().unwrap_or("")
                     );
                     for t in entry["threads"].as_array().cloned().unwrap_or_default() {
                         println!(
-                            "  thread {}  {:<40} provider={} model={} status={}",
+                            "  {} {}  {:<40} {}={} {}={} {}={}",
+                            i18n::t("thread", "поток"),
                             t["id"].as_str().unwrap_or(""),
                             t["title"].as_str().unwrap_or(""),
+                            i18n::t("provider", "провайдер"),
                             t["provider"].as_str().unwrap_or("-"),
+                            i18n::t("model", "модель"),
                             t["model"].as_str().unwrap_or("-"),
+                            i18n::t("status", "статус"),
                             t["status"].as_str().unwrap_or("-")
                         );
                     }
@@ -1487,31 +1691,44 @@ fn cmd_thread(action: ThreadAction) -> CliResult<i32> {
                 );
             } else {
                 println!(
-                    "thread {} — {} (provider={} model={} status={})",
+                    "{} {} — {} ({}={} {}={} {}={})",
+                    i18n::t("thread", "поток"),
                     thread.id,
                     thread.title,
+                    i18n::t("provider", "провайдер"),
                     thread.provider.clone().unwrap_or_else(|| "-".into()),
+                    i18n::t("model", "модель"),
                     thread.model.clone().unwrap_or_else(|| "-".into()),
+                    i18n::t("status", "статус"),
                     thread.status
                 );
                 for t in &turns {
                     println!(
-                        "  turn {} [{}] {}/{} effort={} tier={} status={} cost={:.2}% tokens={}",
+                        "  {} {} [{}] {}/{} {}={} {}={} {}={} {}={:.2}% {}={}",
+                        i18n::t("turn", "ход"),
                         t.id,
                         t.task_type,
                         t.provider,
                         t.model,
+                        i18n::t("effort", "усилие"),
                         t.effort,
+                        i18n::t("tier", "уровень"),
                         t.tier,
+                        i18n::t("status", "статус"),
                         t.status,
+                        i18n::t("cost", "стоимость"),
                         t.cost_pct,
+                        i18n::t("tokens", "токены"),
                         t.tokens
                     );
                 }
                 if turns.is_empty() {
-                    println!("  (no turns recorded)");
+                    println!(
+                        "{}",
+                        i18n::t("  (no turns recorded)", "  (ходы не записаны)")
+                    );
                 }
-                println!("  events: {}", events.len());
+                println!("  {} {}", i18n::t("events:", "событий:"), events.len());
             }
             Ok(EXIT_OK)
         }
@@ -1543,20 +1760,35 @@ fn cmd_attach(file: &Path, dir: Option<&PathBuf>, json_out: bool) -> CliResult<i
             }))?
         );
     } else {
-        println!(
-            "stored attachment {} ({}) sha256={} size={} bytes{}",
-            stored.attachment_ref.id,
-            stored.attachment_ref.mime_type,
-            stored.attachment_ref.sha256,
-            stored.attachment_ref.size_bytes,
-            if stored.deduplicated {
-                " [deduplicated]"
-            } else {
-                ""
-            }
-        );
+        if i18n::is_ru() {
+            println!(
+                "вложение сохранено {} ({}) sha256={} размер={} байт{}",
+                stored.attachment_ref.id,
+                stored.attachment_ref.mime_type,
+                stored.attachment_ref.sha256,
+                stored.attachment_ref.size_bytes,
+                if stored.deduplicated {
+                    " [дедуплицировано]"
+                } else {
+                    ""
+                }
+            );
+        } else {
+            println!(
+                "stored attachment {} ({}) sha256={} size={} bytes{}",
+                stored.attachment_ref.id,
+                stored.attachment_ref.mime_type,
+                stored.attachment_ref.sha256,
+                stored.attachment_ref.size_bytes,
+                if stored.deduplicated {
+                    " [deduplicated]"
+                } else {
+                    ""
+                }
+            );
+        }
         if let Some(w) = &stored.secret_warning {
-            println!("WARNING: {w}");
+            println!("{} {w}", i18n::t("WARNING:", "ВНИМАНИЕ:"));
         }
     }
     Ok(EXIT_OK)
@@ -1618,9 +1850,10 @@ fn cmd_swarm_run(
     let spinner = if json_out {
         None
     } else {
-        Some(ui::Spinner::start(
+        Some(ui::Spinner::start(i18n::t(
             "Scheduling swarm workers and merging results ...",
-        ))
+            "Планирование исполнителей роя и слияние результатов ...",
+        )))
     };
     let report = run_swarm(&store, &config, &reg, &opts, handler).map_err(CliError::from)?;
     drop(spinner);
@@ -1641,9 +1874,12 @@ fn cmd_swarm_status(run: Option<&str>, json_out: bool) -> CliResult<i32> {
     let store = Store::open(config.db_path())?;
     let run_id = match run {
         Some(r) => r.to_string(),
-        None => store
-            .latest_swarm_run_id()?
-            .ok_or_else(|| CliError::failed("no swarm runs recorded yet"))?,
+        None => store.latest_swarm_run_id()?.ok_or_else(|| {
+            CliError::failed(i18n::t(
+                "no swarm runs recorded yet",
+                "запуски роя ещё не записаны",
+            ))
+        })?,
     };
     let report = load_swarm_report(&store, &run_id).map_err(CliError::from)?;
     if json_out {
@@ -1659,12 +1895,22 @@ fn cmd_swarm_stop(run: Option<&str>) -> CliResult<i32> {
     let store = Store::open(config.db_path())?;
     let run_id = match run {
         Some(r) => r.to_string(),
-        None => store
-            .latest_swarm_run_id()?
-            .ok_or_else(|| CliError::failed("no swarm runs recorded yet"))?,
+        None => store.latest_swarm_run_id()?.ok_or_else(|| {
+            CliError::failed(i18n::t(
+                "no swarm runs recorded yet",
+                "запуски роя ещё не записаны",
+            ))
+        })?,
     };
     request_stop_swarm(&store, &run_id).map_err(CliError::from)?;
-    println!("stop requested for swarm {run_id}");
+    println!(
+        "{}",
+        if i18n::is_ru() {
+            format!("запрошена остановка роя {run_id}")
+        } else {
+            format!("stop requested for swarm {run_id}")
+        }
+    );
     Ok(EXIT_OK)
 }
 
@@ -1717,17 +1963,31 @@ fn cmd_config(action: ConfigAction) -> CliResult<i32> {
                         std::fs::create_dir_all(parent)?;
                     }
                     std::fs::write(&path, &text)?;
-                    println!("exported configuration to {}", path.display());
+                    println!(
+                        "{} {}",
+                        i18n::t("exported configuration to", "конфигурация экспортирована в"),
+                        path.display()
+                    );
                 }
                 None => print!("{text}"),
             }
             Ok(EXIT_OK)
         }
         ConfigAction::Import { file } => {
-            let text = std::fs::read_to_string(&file)
-                .map_err(|e| CliError::failed(format!("failed to read {}: {e}", file.display())))?;
-            let parsed: AppConfig = toml::from_str(&text)
-                .map_err(|e| CliError::failed(format!("invalid config {}: {e}", file.display())))?;
+            let text = std::fs::read_to_string(&file).map_err(|e| {
+                CliError::failed(if i18n::is_ru() {
+                    format!("не удалось прочитать {}: {e}", file.display())
+                } else {
+                    format!("failed to read {}: {e}", file.display())
+                })
+            })?;
+            let parsed: AppConfig = toml::from_str(&text).map_err(|e| {
+                CliError::failed(if i18n::is_ru() {
+                    format!("некорректная конфигурация {}: {e}", file.display())
+                } else {
+                    format!("invalid config {}: {e}", file.display())
+                })
+            })?;
             parsed
                 .validate()
                 .map_err(|e| CliError::failed(e.to_string()))?;
@@ -1737,17 +1997,30 @@ fn cmd_config(action: ConfigAction) -> CliResult<i32> {
             let tmp = data_dir.join(format!(".hive.toml.{}.tmp", std::process::id()));
             std::fs::write(&tmp, &text)?;
             std::fs::rename(&tmp, &target)?;
-            println!("imported configuration to {}", target.display());
+            println!(
+                "{} {}",
+                i18n::t("imported configuration to", "конфигурация импортирована в"),
+                target.display()
+            );
             Ok(EXIT_OK)
         }
         ConfigAction::Path => {
             let config = load_config_for(None)?;
-            println!(
-                "data_dir: {}\ndb: {}\nconfig: {}",
-                config.data_dir().display(),
-                config.db_path().display(),
-                config.data_dir().join("hive.toml").display()
-            );
+            if i18n::is_ru() {
+                println!(
+                    "каталог данных: {}\nБД: {}\nконфигурация: {}",
+                    config.data_dir().display(),
+                    config.db_path().display(),
+                    config.data_dir().join("hive.toml").display()
+                );
+            } else {
+                println!(
+                    "data_dir: {}\ndb: {}\nconfig: {}",
+                    config.data_dir().display(),
+                    config.db_path().display(),
+                    config.data_dir().join("hive.toml").display()
+                );
+            }
             Ok(EXIT_OK)
         }
     }
@@ -1768,19 +2041,35 @@ fn cmd_mcp(action: McpAction) -> CliResult<i32> {
                     serde_json::to_string_pretty(&json!({"servers": servers, "health": health}))?
                 );
             } else if servers.is_empty() {
-                println!("No MCP servers configured. Add [[mcp_servers]] entries in hive.toml.");
+                println!(
+                    "{}",
+                    i18n::t(
+                        "No MCP servers configured. Add [[mcp_servers]] entries in hive.toml.",
+                        "MCP-серверы не настроены. Добавьте записи [[mcp_servers]] в hive.toml.",
+                    )
+                );
             } else {
                 for s in &servers {
                     println!(
-                        "{:<20} enabled={} command={} url={} health={}",
+                        "{:<20} {}={} {}={} {}={} {}={}",
                         s.name,
+                        i18n::t("enabled", "включён"),
                         s.enabled,
+                        i18n::t("command", "команда"),
                         s.command.clone().unwrap_or_else(|| "-".into()),
+                        i18n::t("url", "url"),
                         s.url.clone().unwrap_or_else(|| "-".into()),
+                        i18n::t("health", "здоровье"),
                         health
                             .iter()
                             .find(|(n, _)| n == &s.name)
-                            .map(|(_, h)| if *h { "ok" } else { "missing" })
+                            .map(|(_, h)| {
+                                if *h {
+                                    i18n::t("ok", "ок")
+                                } else {
+                                    i18n::t("missing", "нет")
+                                }
+                            })
                             .unwrap_or("?")
                     );
                 }
@@ -1793,7 +2082,13 @@ fn cmd_mcp(action: McpAction) -> CliResult<i32> {
             println!(
                 "{}",
                 if removed {
-                    format!("removed MCP server {name}")
+                    if i18n::is_ru() {
+                        format!("MCP-сервер {name} удалён")
+                    } else {
+                        format!("removed MCP server {name}")
+                    }
+                } else if i18n::is_ru() {
+                    format!("MCP-сервер {name} не найден")
                 } else {
                     format!("MCP server {name} not found")
                 }
@@ -1817,9 +2112,11 @@ fn cmd_protocol(action: ProtocolAction) -> CliResult<i32> {
             std::fs::write(&schema_path, serde_json::to_string_pretty(&schema)?)?;
             std::fs::write(&ts_path, hive_protocol::typescript_bindings())?;
             println!(
-                "exported {} ({}) and {} ({})",
+                "{} {} ({}) {} {} ({})",
+                i18n::t("exported", "экспортировано"),
                 schema_path.display(),
                 human_size(std::fs::metadata(&schema_path)?.len()),
+                i18n::t("and", "и"),
                 ts_path.display(),
                 human_size(std::fs::metadata(&ts_path)?.len())
             );
@@ -1855,7 +2152,11 @@ fn cmd_tui() -> CliResult<i32> {
     let config = load_config_for(Some(&cwd))?;
     let store = Store::open(config.db_path())?;
     if let Err(e) = tui::run_tui(&store, &config) {
-        return Err(CliError::failed(format!("TUI unavailable: {e}")));
+        return Err(CliError::failed(if i18n::is_ru() {
+            format!("TUI недоступен: {e}")
+        } else {
+            format!("TUI unavailable: {e}")
+        }));
     }
     Ok(EXIT_OK)
 }
@@ -1889,10 +2190,11 @@ fn real_main(cli: Cli) -> CliResult<i32> {
 
 fn main() {
     let cli = Cli::parse();
+    i18n::set_cli_lang(cli.lang.as_deref());
     match real_main(cli) {
         Ok(code) => std::process::exit(code),
         Err(e) => {
-            eprintln!("error: {}", e.message);
+            eprintln!("{} {}", i18n::t("error:", "ошибка:"), e.message);
             std::process::exit(e.code);
         }
     }

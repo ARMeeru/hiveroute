@@ -7,6 +7,7 @@
 //!
 //! JSON output paths never call into this module.
 
+use crate::i18n;
 use std::io::{self, IsTerminal, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -102,15 +103,15 @@ pub fn badge(label: &str, color: &str) -> String {
 }
 
 pub fn ok_badge() -> String {
-    badge("OK", C_GREEN)
+    badge(i18n::t("OK", "ОК"), C_GREEN)
 }
 
 pub fn warn_badge() -> String {
-    badge("WARN", C_YELLOW)
+    badge(i18n::t("WARN", "ВНИМ"), C_YELLOW)
 }
 
 pub fn fail_badge() -> String {
-    badge("FAIL", C_RED)
+    badge(i18n::t("FAIL", "ОШИБКА"), C_RED)
 }
 
 /// Remove ANSI SGR sequences (used for width calculations and tests).
@@ -172,6 +173,18 @@ pub fn truncate(text: &str, max: usize) -> String {
         count += 1;
     }
     out
+}
+
+/// Pad (or truncate) plain text to a visible width without counting ANSI sequences.
+pub fn pad(text: &str, width: usize, right_align: bool) -> String {
+    let clipped = truncate(text, width);
+    let len = vis_len(&clipped);
+    let fill = " ".repeat(width.saturating_sub(len));
+    if right_align {
+        format!("{fill}{clipped}")
+    } else {
+        format!("{clipped}{fill}")
+    }
 }
 
 pub fn terminal_width() -> usize {
@@ -316,13 +329,23 @@ pub fn bar(ratio: f64, width: usize, kind: BarKind) -> String {
 
 pub fn format_duration_secs(secs: i64) -> String {
     if secs <= 0 {
-        return "due now".into();
+        return i18n::t("due now", "срок наступил").into();
     }
     let d = secs / 86_400;
     let h = (secs % 86_400) / 3_600;
     let m = (secs % 3_600) / 60;
     let s = secs % 60;
-    if d > 0 {
+    if i18n::is_ru() {
+        if d > 0 {
+            format!("{d}д {h}ч")
+        } else if h > 0 {
+            format!("{h}ч {m:02}м")
+        } else if m > 0 {
+            format!("{m}м {s:02}с")
+        } else {
+            format!("{s}с")
+        }
+    } else if d > 0 {
         format!("{d}d {h}h")
     } else if h > 0 {
         format!("{h}h {m:02}m")
@@ -336,11 +359,16 @@ pub fn format_duration_secs(secs: i64) -> String {
 /// Relative reset time and the absolute timestamp.
 pub fn reset_parts(ts: Option<i64>) -> (String, String) {
     let Some(ts) = ts else {
-        return ("reset unknown".into(), String::new());
+        return (
+            i18n::t("reset unknown", "сброс неизвестен").into(),
+            String::new(),
+        );
     };
     let now = chrono::Utc::now().timestamp();
     let rel = if ts <= now {
-        "due now".to_string()
+        i18n::t("due now", "срок наступил").to_string()
+    } else if i18n::is_ru() {
+        format!("через {}", format_duration_secs(ts - now))
     } else {
         format!("in {}", format_duration_secs(ts - now))
     };
@@ -352,10 +380,22 @@ pub fn reset_parts(ts: Option<i64>) -> (String, String) {
 
 pub fn window_label(window_mins: Option<u32>) -> String {
     match window_mins {
-        Some(300) => "5-hour window (300 min)".to_string(),
-        Some(10_080) => "weekly window (10080 min)".to_string(),
-        Some(m) => format!("window {m} min"),
-        None => "window (duration unknown)".to_string(),
+        Some(300) => i18n::t("5-hour window (300 min)", "5-часовое окно (300 мин)").to_string(),
+        Some(10_080) => {
+            i18n::t("weekly window (10080 min)", "недельное окно (10080 мин)").to_string()
+        }
+        Some(m) => {
+            if i18n::is_ru() {
+                format!("окно {m} мин")
+            } else {
+                format!("window {m} min")
+            }
+        }
+        None => i18n::t(
+            "window (duration unknown)",
+            "окно (длительность неизвестна)",
+        )
+        .to_string(),
     }
 }
 
@@ -366,20 +406,35 @@ pub fn health_text(
 ) -> (String, &'static str) {
     if remaining_pct <= critical_pct {
         (
-            format!("critical · below {:.0}% threshold", critical_pct),
+            if i18n::is_ru() {
+                format!("критично · ниже порога {:.0}%", critical_pct)
+            } else {
+                format!("critical · below {:.0}% threshold", critical_pct)
+            },
             C_RED,
         )
     } else if remaining_pct < reserve_pct {
         (
-            format!("reserve zone · below {:.0}% reserve", reserve_pct),
+            if i18n::is_ru() {
+                format!("резервная зона · ниже резерва {:.0}%", reserve_pct)
+            } else {
+                format!("reserve zone · below {:.0}% reserve", reserve_pct)
+            },
             C_YELLOW,
         )
     } else {
         (
-            format!(
-                "healthy · reserve {:.0}% / critical {:.0}%",
-                reserve_pct, critical_pct
-            ),
+            if i18n::is_ru() {
+                format!(
+                    "в норме · резерв {:.0}% / критично {:.0}%",
+                    reserve_pct, critical_pct
+                )
+            } else {
+                format!(
+                    "healthy · reserve {:.0}% / critical {:.0}%",
+                    reserve_pct, critical_pct
+                )
+            },
             C_GREEN,
         )
     }
@@ -526,6 +581,26 @@ mod tests {
         let lines = vec![format!("{} value", accent("label")), "plain".into()];
         let rendered = panel("Demo", &lines);
         assert!(rendered.len() == 4);
+        let widths: Vec<usize> = rendered.iter().map(|l| vis_len(l)).collect();
+        assert!(
+            widths.windows(2).all(|w| w[0] == w[1]),
+            "{widths:?}\n{rendered:#?}"
+        );
+    }
+
+    #[test]
+    fn panels_align_with_russian_content() {
+        let lines = vec![
+            format!(
+                "[УСПЕХ] {:<21} {}  {}  {}",
+                "точность сложности", "####", "100.0%", "цель ≥85%"
+            ),
+            format!(
+                "[УСПЕХ] {:<21} {}  {}  {}",
+                "точность глубокого анализа", "####", "100.0%", "цель ≥90%"
+            ),
+        ];
+        let rendered = panel("Метрики", &lines);
         let widths: Vec<usize> = rendered.iter().map(|l| vis_len(l)).collect();
         assert!(
             widths.windows(2).all(|w| w[0] == w[1]),

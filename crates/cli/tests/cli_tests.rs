@@ -936,9 +936,10 @@ fn attach_config_and_mcp_commands() {
     assert!(health
         .iter()
         .any(|h| h[0] == "missing-tool" && h[1] == false));
+    // The imported config above sets `[ui] language = "ru"`; pin English for this assertion.
     hive()
         .env("HIVE_DATA_DIR", &data)
-        .args(["mcp", "remove", "git-tools"])
+        .args(["--lang", "en", "mcp", "remove", "git-tools"])
         .assert()
         .code(0)
         .stdout(predicate::str::contains("removed MCP server"));
@@ -996,6 +997,109 @@ fn attach_config_and_mcp_commands() {
             "providers missing {expected}: {ids:?}"
         );
     }
+}
+
+#[test]
+fn russian_localization_for_human_output_keeps_json_english() {
+    let dir = TempDir::new().unwrap();
+    let proj = dir.path().join("proj");
+    fs::create_dir_all(&proj).unwrap();
+    let data = dir.path().join("data");
+
+    // Human text is Russian under --lang ru.
+    hive()
+        .current_dir(&proj)
+        .env("HIVE_DATA_DIR", &data)
+        .args([
+            "--lang",
+            "ru",
+            "run",
+            "--provider",
+            "fake",
+            "--no-verify",
+            "--ci",
+            "Fix test",
+        ])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("результат: готово"))
+        .stdout(predicate::str::contains("маршрутизация:"));
+
+    // JSON output stays machine-readable English even in Russian mode.
+    let out = hive()
+        .current_dir(&proj)
+        .env("HIVE_DATA_DIR", &data)
+        .args([
+            "--lang",
+            "ru",
+            "run",
+            "--provider",
+            "fake",
+            "--no-verify",
+            "--ci",
+            "--json",
+            "Fix test",
+        ])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let report = parse_json(&out);
+    assert_eq!(report["ok"], true);
+    assert_eq!(report["status"], "done");
+    assert!(report["finalResponse"].is_string());
+    assert!(report.get("результат").is_none());
+
+    // Limits card labels in Russian, numbers untouched.
+    hive()
+        .env("HIVE_DATA_DIR", &data)
+        .args(["--lang", "ru", "limits", "--provider", "fake"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("осталось"))
+        .stdout(predicate::str::contains("сброс"));
+
+    // Swarm plan header/panel in Russian.
+    hive()
+        .current_dir(&proj)
+        .env("HIVE_DATA_DIR", &data)
+        .args(["--lang", "ru", "swarm", "plan", "Add CSV export"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("План роя"))
+        .stdout(predicate::str::contains("критический путь"));
+
+    // HIVE_LANG environment variable is equivalent to the flag.
+    hive()
+        .env("HIVE_DATA_DIR", &data)
+        .env("HIVE_LANG", "ru")
+        .args(["queue", "list"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("Очередь пуста."));
+}
+
+#[test]
+fn config_language_applies_unless_cli_overrides() {
+    let dir = TempDir::new().unwrap();
+    let data = dir.path().join("data");
+    fs::create_dir_all(&data).unwrap();
+    fs::write(data.join("hive.toml"), "[ui]\nlanguage = \"ru\"\n").unwrap();
+
+    hive()
+        .env("HIVE_DATA_DIR", &data)
+        .args(["queue", "list"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("Очередь пуста."));
+
+    hive()
+        .env("HIVE_DATA_DIR", &data)
+        .args(["--lang", "en", "queue", "list"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("Queue is empty."));
 }
 
 #[test]

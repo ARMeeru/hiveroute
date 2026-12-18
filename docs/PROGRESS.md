@@ -12,7 +12,7 @@ done, what was actually measured, and what is deliberately / honestly not done.
 
 | Check | Result |
 |---|---|
-| `cargo test --workspace` | **pass** — 285 tests passed, 0 failed (32 test binaries, includes fake Codex App Server contract tests, fake OpenAI-compatible HTTP server tests, fake OpenCode/Claude/ACP scripts, swarm chaos/property tests, security and repo-index suites) |
+| `cargo test --workspace` | **pass** — 293 tests passed, 0 failed (32 test binaries, includes fake Codex App Server contract tests, fake OpenAI-compatible HTTP server tests, fake OpenCode/Claude/ACP scripts, swarm chaos/property tests, security, repo-index and CLI localization suites) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | **pass** — 0 warnings |
 | `cargo fmt --all -- --check` | **pass** — 0 diffs |
 | `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` | **pass** (Tauri 2.13 shell compiles; full bundle/installer not built) |
@@ -35,7 +35,7 @@ done, what was actually measured, and what is deliberately / honestly not done.
 | 4 SQLite, history, stats, escalation, verification, rollback | done | Migrations 0001–0003; store/replay/stats/verify/snapshot/rollback; queue. |
 | 5 Swarm: DAG, worktrees, claims, merge queue, fallback, queue | done | `crates/core/src/swarm/*`, recipes, persistent resumable engine, tests incl. merge rollback/conflicts. |
 | 6 Security policies, secrets, audit, injection defense | done | `crates/security` (75 tests), audit chain, secret masking, trust wrapper, approval risk. |
-| 7 CLI/TUI + snapshots | done (except daemon CLI) | `crates/cli` commands, JSON/CI modes, exit codes, insta snapshot, styled panels/spinners/limit bars, `limits --watch`, animated ratatui TUI. Loopback WebSocket server is library-level and tested; **no `hive daemon` subcommand** ships in v0.1.0. |
+| 7 CLI/TUI + snapshots | done (except daemon CLI) | `crates/cli` commands, JSON/CI modes, exit codes, insta snapshot, styled panels/spinners/limit bars, `limits --watch`, animated ratatui TUI, human output EN/RU (`--lang ru`, `HIVE_LANG=ru`, `[ui] language`). Loopback WebSocket server is library-level and tested; **no `hive daemon` subcommand** ships in v0.1.0. |
 | 8 Desktop UI (Tauri + Svelte) | done (shell checked) | Full Svelte UI + mock bridge + `TauriBridge` calling `hive_cli`; Tauri 2 shell + CSP + minimal capability + icons; `cargo check` passes. Installer/signing gap. |
 | 9 Other providers, discovery, onboarding, local models, MCP/hooks | done with gaps (see below) | OpenCode, Claude Code, ACP client, OpenAI-compatible/local HTTP provider + tests; discovery; onboarding UI data; MCP registry; hooks; repo-index. Gaps listed below. |
 | 10 Packaging, CI, docs, release | in progress at time of writing | CI/release workflows, deny/gitleaks configs, Dependabot, READMEs, CHANGELOG, PROGRESS; tag/release and final push performed as the last step. |
@@ -109,7 +109,7 @@ done, what was actually measured, and what is deliberately / honestly not done.
 
 ## Measured numbers
 
-- Rust tests: 285 passing across 32 test binaries.
+- Rust tests: 293 passing across 32 test binaries.
 - Frontend tests: 37 passing (5 files, including axe checks with contrast disabled in jsdom);
   build output as above.
 - `hive eval`: classifier eval set 68 tasks / 9 traps (see `hive eval --json` for exact

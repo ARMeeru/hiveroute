@@ -1136,7 +1136,12 @@ mod tests {
         assert_eq!(inside.action, PolicyAction::Allow);
         assert_eq!(inside.risk, RiskLevel::Read);
 
-        let outside = policy.evaluate(r"cat C:\Windows\win.ini", &ctx);
+        let outside_path = if cfg!(windows) {
+            r"C:\Windows\win.ini"
+        } else {
+            "/etc/hostname"
+        };
+        let outside = policy.evaluate(&format!("cat {outside_path}"), &ctx);
         assert_eq!(outside.action, PolicyAction::Ask);
         assert_eq!(outside.risk, RiskLevel::OutsideProject);
     }

@@ -1118,3 +1118,97 @@ pub fn swarm_report(report: &SwarmReport) {
         );
     }
 }
+
+/// Human-readable provider catalog (same JSON shape as `providers catalog --json`).
+pub fn providers_catalog_report(entries: &[Value]) {
+    print_header(
+        i18n::t("Providers catalog", "Каталог провайдеров"),
+        i18n::t(
+            "CLI/subscription login and API modes · API keys live only in the OS credential store",
+            "Режимы CLI/подписка и API · API-ключи хранятся только в системном хранилище",
+        ),
+    );
+    for e in entries {
+        let name = e["name"].as_str().unwrap_or("?");
+        let id = e["id"].as_str().unwrap_or("?");
+        let category = e["category"].as_str().unwrap_or("agent");
+        let installed = e["installed"].as_bool().unwrap_or(false);
+        let connected = e["connected"].as_bool().unwrap_or(false);
+        let desc = e["description"].as_str().unwrap_or("");
+        println!(
+            "  {} {}  {}  {}",
+            badge(category, C_ACCENT),
+            bold(white(format!("{name} ({id})"))),
+            if connected {
+                badge(i18n::t("connected", "подключён"), C_GREEN)
+            } else if installed {
+                badge(i18n::t("installed", "установлен"), C_YELLOW)
+            } else {
+                badge(i18n::t("not installed", "не установлен"), C_DIM)
+            },
+            muted(desc)
+        );
+        for m in e["modes"].as_array().cloned().unwrap_or_default() {
+            let mode_id = m["id"].as_str().unwrap_or("?");
+            let label = m["label"].as_str().unwrap_or("");
+            let transport = m["transport"].as_str().unwrap_or("");
+            let m_installed = m["installed"].as_bool().unwrap_or(false);
+            let m_connected = m["connected"].as_bool().unwrap_or(false);
+            let connectable = m["connectable"].as_bool().unwrap_or(false);
+            let status = if m_connected {
+                badge(i18n::t("connected", "подключён"), C_GREEN)
+            } else if connectable {
+                badge(i18n::t("available", "доступен"), C_YELLOW)
+            } else {
+                badge(i18n::t("guided", "вручную"), C_DIM)
+            };
+            println!(
+                "      {} {}  {}  {}  {}",
+                accent(format!("--mode {mode_id}")),
+                bold(label),
+                status,
+                muted(format!("transport={transport}")),
+                if m_installed {
+                    muted(i18n::t("installed", "установлен"))
+                } else {
+                    muted(i18n::t("not installed", "не установлен"))
+                }
+            );
+            if let Some(cmd) = m["loginCommand"].as_str() {
+                println!(
+                    "          {} {}",
+                    muted(i18n::t("login:", "вход:")),
+                    accent(cmd)
+                );
+            }
+            if let Some(cmd) = m["installCommand"].as_str() {
+                println!(
+                    "          {} {}",
+                    muted(i18n::t("install:", "установка:")),
+                    soft(cmd)
+                );
+            }
+            if let Some(base) = m["baseUrl"].as_str() {
+                println!("          {} {}", muted("API:"), soft(base));
+            }
+            if let Some(notes) = m["notes"].as_str() {
+                println!("          {}", muted(notes));
+            }
+        }
+        if let Some(url) = e["docsUrl"].as_str() {
+            println!(
+                "      {} {}",
+                muted(i18n::t("docs:", "документация:")),
+                muted(url)
+            );
+        }
+        println!();
+    }
+    println!(
+        "  {}",
+        muted(i18n::t(
+            "Connect API modes with `hive providers connect <id> --mode api --key-stdin`; verify CLI installs with `--mode cli`.",
+            "Подключение API: `hive providers connect <id> --mode api --key-stdin`; проверка CLI: `--mode cli`."
+        ))
+    );
+}

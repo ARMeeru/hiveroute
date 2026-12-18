@@ -122,11 +122,22 @@ This keeps approvals explicit and testable while remaining single-threaded at th
   `session/prompt`, `session/update` text chunks, `session/request_permission` mapped to
   `ApprovalRequested`, `session/cancel` on abort). Catalog comes from `HIVE_ACP_MODELS`.
   `session/load`/`list`/`close` and client fs/terminal capabilities are not implemented yet.
+- **Antigravity** (`antigravity.rs`): `agy -p <prompt> --output-format json --model <id>
+  --effort <level>` headless completion; `--conversation <id>` resume; catalog from
+  `agy models` / `HIVE_ANTIGRAVITY_MODELS`. Process-tree guard + timeout.
+- **Anthropic API** (`anthropic.rs`): Messages API `/v1/models` + `/v1/messages` streaming SSE
+  with explicit model and `x-api-key` from the OS credential store (Claude API-key mode;
+  plain chat backend, no tool loop).
+- **Provider catalog** (`crates/cli/src/provider_catalog.rs`): static list + live status for
+  CLI (Codex, Claude Code, OpenCode, Antigravity, Grok Build ACP) and API modes (OpenCode
+  Inference, Anthropic, Gemini OpenAI-compatible, OpenAI, OpenRouter), plus guided entries
+  (Kiro, Pi, Muse Code, fx, ACP Registry) and local endpoints. API keys are stored under
+  `provider.<id>.api_key` in the OS credential store and never returned by the catalog.
 - **OpenAI-compatible / local** (`openai_compat.rs`): `/models` + `/chat/completions` streaming
   SSE, 429/401/402/5xx mapping, optional vision content parts, loopback probing of Ollama
   (11434), LM Studio (1234) and llama.cpp (8080), API key lookup by credential-store key name.
   **v0.1.0 gap:** tool-call deltas are not assembled or executed—this is a plain chat backend,
-  not a full agent loop. Paid APIs are fallback-only by default and must be explicitly allowed.
+  not a full agent loop. Paid APIs are metered and auto-routed only when `allow_paid_api` is on.
 - **Health**: circuit breaker per provider in `core::registry` (closed → open after repeated
   errors, open breakers excluded from routing). Provider `detect()` uses PATH + standard install
   locations + WSL scans; `HIVE_*_BIN` overrides exist for tests/development.

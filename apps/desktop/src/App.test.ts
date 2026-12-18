@@ -1,9 +1,20 @@
-﻿import { describe, expect, it } from 'vitest';
+﻿import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import App from './App.svelte';
+import { MockBridge, setBridgeForTests } from './lib/bridge';
+import { createDemoSnapshot } from './test/fixtures';
+import { createInitialSnapshot } from './lib/mockData';
 
 const ALLOW = /^Allow( \(A\))?$/;
 const DENY = /^Deny( \(D\))?$/;
+
+beforeEach(() => {
+  setBridgeForTests(new MockBridge(createDemoSnapshot()));
+});
+
+afterEach(() => {
+  setBridgeForTests(null);
+});
 
 async function renderApp() {
   const utils = render(App);
@@ -13,6 +24,33 @@ async function renderApp() {
 
 function inspector(): HTMLElement {
   return document.querySelector('.rightbar') as HTMLElement;
+}
+
+class UpdateBridge extends MockBridge {
+  installed = false;
+
+  constructor() {
+    super(createDemoSnapshot());
+    this.snapshot.update = {
+      current: '0.1.0',
+      latest: '0.2.0',
+      updateAvailable: true,
+      releaseUrl: 'https://github.com/example/hiveroute/releases/tag/v0.2.0',
+      releaseName: 'v0.2.0',
+      publishedAt: null,
+      notes: 'Bug fixes',
+      assetName: null,
+      assetUrl: null,
+      checksumUrl: null,
+      checkedAt: new Date().toISOString(),
+      error: null,
+    };
+  }
+
+  override async installUpdate(): Promise<void> {
+    this.installed = true;
+    await super.installUpdate();
+  }
 }
 
 describe('App workspace', () => {
@@ -181,27 +219,25 @@ describe('App navigation, stats, decisions, diagnostics, settings', () => {
 });
 
 describe('App onboarding, palette, shortcuts, empty and error states', () => {
-  it('walks the 5-step onboarding wizard and shows the signed-out error state', async () => {
+  it('walks the 5-step onboarding wizard with real snapshot data', async () => {
     await renderApp();
     await fireEvent.click(screen.getByRole('button', { name: 'Setup wizard' }));
     expect(screen.getByRole('heading', { name: 'Welcome to HiveRoute' })).toBeInTheDocument();
     expect(screen.getByText(/Step 1 of 5/)).toBeInTheDocument();
-    expect(screen.getByText(/Detected/)).toBeInTheDocument();
+    expect(screen.getByText('codex_binary')).toBeInTheDocument();
+    expect(screen.getByText(/codex-cli 0\.174\.0/)).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: /^Next/ }));
     expect(screen.getByText(/Step 2 of 5/)).toBeInTheDocument();
-    expect(screen.getByText(/chatgpt · plan=plus/)).toBeInTheDocument();
-    const signedOut = screen.getByLabelText('Simulate Codex signed-out error state') as HTMLInputElement;
-    await fireEvent.click(signedOut);
-    expect(screen.getByRole('alert').textContent).toContain('Codex is not logged in');
-    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(screen.getByText(/chatgpt · plan=plus/)).toBeInTheDocument());
+    expect(screen.getByText(/logged in \(chatgpt, plan=plus\)/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Simulate Codex signed-out error state')).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: /^Next/ }));
     expect(screen.getByText(/Step 3 of 5/)).toBeInTheDocument();
+    expect(screen.getByText(/Codex · agent/)).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: /^Next/ }));
     expect(screen.getByText(/Step 4 of 5/)).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: /^Next/ }));
     expect(screen.getByText(/Step 5 of 5/)).toBeInTheDocument();
-    expect(screen.getByText('workspace-write (default)')).toBeInTheDocument();
+    expect(screen.getByText('workspace-write')).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Swarm Board' })).toBeInTheDocument());
   });
@@ -228,9 +264,8 @@ describe('App onboarding, palette, shortcuts, empty and error states', () => {
   });
 
   it('shows the empty board state and starts from an example', async () => {
+    setBridgeForTests(new MockBridge(createInitialSnapshot()));
     await renderApp();
-    await fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-    await fireEvent.click(screen.getByRole('button', { name: /Show empty board/ }));
     expect(screen.getByRole('heading', { name: 'No tasks on the board yet' })).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Fix failing parser test in CSV export' }));
     expect((screen.getByLabelText(/Describe a task/) as HTMLTextAreaElement).value).toContain('Fix failing parser test');
@@ -247,5 +282,46 @@ describe('App onboarding, palette, shortcuts, empty and error states', () => {
     await waitFor(() => expect(within(insp).getAllByRole('button', { name: ALLOW }).length).toBe(1));
     await fireEvent.keyDown(document.body, { key: 'd' });
     await waitFor(() => expect(within(insp).queryAllByRole('button', { name: ALLOW }).length).toBe(0));
+  });
+});
+
+describe('Providers and updates', () => {
+  async function openSettings() {
+    await renderApp();
+    await fireEvent.click(within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('button', { name: 'Settings' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument());
+  }
+
+  it('lists the provider catalog and connects / disconnects an API key', async () => {
+    await openSettings();
+    expect(screen.getByText('OpenAI-compatible API')).toBeInTheDocument();
+    let card = screen.getByRole('article', { name: 'OpenAI-compatible API' });
+    expect(within(card).getByText('API key not set')).toBeInTheDocument();
+    await fireEvent.click(within(card).getByRole('button', { name: 'Add API key' }));
+    const input = within(card).getByLabelText(/API key OpenAI-compatible API/);
+    await fireEvent.input(input, { target: { value: 'sk-test-123' } });
+    await fireEvent.click(within(card).getByRole('button', { name: 'Save key' }));
+    await waitFor(() => expect(within(card).getByText('API key saved')).toBeInTheDocument());
+    card = screen.getByRole('article', { name: 'OpenAI-compatible API' });
+    await fireEvent.click(within(card).getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(within(card).getByText('API key not set')).toBeInTheDocument());
+  });
+
+  it('checks updates and triggers the GitHub feature request action', async () => {
+    await openSettings();
+    expect(screen.getByText('Not checked yet.')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    await waitFor(() => expect(screen.getAllByText(/GitHub update check requires the desktop app/).length).toBeGreaterThan(0));
+    await fireEvent.click(screen.getByRole('button', { name: 'Suggest a feature' }));
+    await waitFor(() => expect(screen.getAllByText(/GitHub feature requests require the desktop app/).length).toBeGreaterThan(0));
+  });
+
+  it('installs an available update', async () => {
+    const updateBridge = new UpdateBridge();
+    setBridgeForTests(updateBridge);
+    await openSettings();
+    expect(screen.getByText(/Update available: 0\.2\.0/)).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Install update' }));
+    await waitFor(() => expect(updateBridge.installed).toBe(true));
   });
 });

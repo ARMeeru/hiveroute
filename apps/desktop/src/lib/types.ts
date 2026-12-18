@@ -181,6 +181,64 @@ export interface DoctorCheckUi {
   detail: string;
 }
 
+export interface ProviderModeUi {
+  id: string;
+  label: string;
+  transport: string;
+  providerId: string;
+  execution: boolean;
+  connectable: boolean;
+  installed: boolean;
+  authenticated: boolean | null;
+  connected: boolean;
+  loginCommand?: string | null;
+  installCommand?: string | null;
+  installUrl?: string | null;
+  credentialKey?: string | null;
+  baseUrl?: string | null;
+  docsUrl?: string | null;
+  notes?: string | null;
+  command?: string[] | null;
+}
+
+export interface ProviderCatalogEntryUi {
+  id: string;
+  name: string;
+  category: 'agent' | 'api' | 'local' | 'acp';
+  description: string;
+  docsUrl: string;
+  installUrl?: string | null;
+  installCommand?: string | null;
+  installed: boolean;
+  connected: boolean;
+  modes: ProviderModeUi[];
+}
+
+export interface UpdateCheckUi {
+  current: string;
+  latest: string | null;
+  updateAvailable: boolean;
+  releaseUrl: string | null;
+  releaseName: string | null;
+  publishedAt: string | null;
+  notes: string | null;
+  assetName: string | null;
+  assetUrl: string | null;
+  checksumUrl: string | null;
+  checkedAt: string;
+  error: string | null;
+}
+
+export interface InstallUpdateUi {
+  updated: boolean;
+  current: string;
+  latest: string | null;
+  installedPath: string | null;
+  restartRequired: boolean;
+  message: string;
+  error: string | null;
+}
+
 export interface ProviderHealthUi {
   provider: string;
   state: 'closed' | 'open' | 'half_open';
@@ -292,6 +350,8 @@ export interface UiSnapshot {
   blackboard: string[];
   notifications: NotificationItem[];
   views: { cards: number };
+  providers: ProviderCatalogEntryUi[];
+  update: UpdateCheckUi | null;
 }
 
 export type Unsubscribe = () => void;
@@ -317,4 +377,12 @@ export interface HiveBridge {
   resetDemo(): Promise<void>;
   tickOnce(): void;
   dispose(): void;
+  refreshProviders?(): Promise<void>;
+  refreshFromCore?(): Promise<void>;
+  connectProvider?(providerId: string, modeId: string, secret?: string): Promise<void>;
+  disconnectProvider?(providerId: string, modeId: string): Promise<void>;
+  openUrl?(url: string): Promise<void>;
+  checkUpdate?(): Promise<void>;
+  installUpdate?(): Promise<void>;
+  openSuggestion?(): Promise<void>;
 }

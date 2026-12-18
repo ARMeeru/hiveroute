@@ -12,13 +12,13 @@ done, what was actually measured, and what is deliberately / honestly not done.
 
 | Check | Result |
 |---|---|
-| `cargo test --workspace` | **pass** — 293 tests passed, 0 failed (32 test binaries, includes fake Codex App Server contract tests, fake OpenAI-compatible HTTP server tests, fake OpenCode/Claude/ACP scripts, swarm chaos/property tests, security, repo-index and CLI localization suites) |
+| `cargo test --workspace` | **pass** — **323** tests passed, 0 failed (includes fake Codex App Server contract tests, fake OpenAI-compatible HTTP server tests, Anthropic Messages API mock tests, fake Antigravity/OpenCode/Claude/ACP scripts, swarm chaos/property tests, security, repo-index, provider catalog/connect and CLI localization suites) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | **pass** — 0 warnings |
 | `cargo fmt --all -- --check` | **pass** — 0 diffs |
 | `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` | **pass** (Tauri 2.13 shell compiles; full bundle/installer not built) |
-| `pnpm test` (apps/desktop) | **pass** — 37 tests (format, theme/i18n, bridge, 15 App integration tests, 3 axe accessibility suites) |
+| `pnpm test` (apps/desktop) | **pass** — **42** tests in 5 files (format, theme/i18n, bridge, App integration, 3 axe accessibility suites) |
 | `pnpm run check` (apps/desktop) | **pass** — svelte-check 0 errors, 0 warnings |
-| `pnpm build` (apps/desktop) | **pass** — 124 modules, JS 238.44 kB (gzip 75.55 kB), CSS 24.79 kB (gzip 5.40 kB) |
+| `pnpm build` (apps/desktop) | **pass** — 126 modules, JS 253.90 kB (gzip 79.86 kB), CSS 25.20 kB (gzip 5.48 kB) |
 | `hive eval` | 68/68 labeled tasks classified; see `hive eval --json` for per-trap metrics |
 | UX screenshots | 10 PNGs captured from the built frontend via headless Chrome (dark/light, EN/RU, 390px, errors, stats, diagnostics, settings) |
 | Real provider live calls | OpenCode CLI smoke-checked manually (`opencode models`, one low-effort free-pool call) during research; **not** part of CI. Codex live mode not exercised in tests (fake App Server only). |
@@ -36,9 +36,9 @@ done, what was actually measured, and what is deliberately / honestly not done.
 | 5 Swarm: DAG, worktrees, claims, merge queue, fallback, queue | done | `crates/core/src/swarm/*`, recipes, persistent resumable engine, tests incl. merge rollback/conflicts. |
 | 6 Security policies, secrets, audit, injection defense | done | `crates/security` (75 tests), audit chain, secret masking, trust wrapper, approval risk. |
 | 7 CLI/TUI + snapshots | done (except daemon CLI) | `crates/cli` commands, JSON/CI modes, exit codes, insta snapshot, styled panels/spinners/limit bars, `limits --watch`, animated ratatui TUI, human output EN/RU (`--lang ru`, `HIVE_LANG=ru`, `[ui] language`). Loopback WebSocket server is library-level and tested; **no `hive daemon` subcommand** ships in v0.1.0. |
-| 8 Desktop UI (Tauri + Svelte) | done (shell checked) | Full Svelte UI + mock bridge + `TauriBridge` calling `hive_cli`; Tauri 2 shell + CSP + minimal capability + icons; `cargo check` passes. Installer/signing gap. |
-| 9 Other providers, discovery, onboarding, local models, MCP/hooks | done with gaps (see below) | OpenCode, Claude Code, ACP client, OpenAI-compatible/local HTTP provider + tests; discovery; onboarding UI data; MCP registry; hooks; repo-index. Gaps listed below. |
-| 10 Packaging, CI, docs, release | in progress at time of writing | CI/release workflows, deny/gitleaks configs, Dependabot, READMEs, CHANGELOG, PROGRESS; tag/release and final push performed as the last step. |
+| 8 Desktop UI (Tauri + Svelte) | done (shell checked) | Full Svelte UI fed from the real CLI snapshot (`hive ui snapshot --json` + doctor/providers catalog) through `TauriBridge`, empty production defaults (demo data only in `src/test/fixtures.ts`), provider management and GitHub update/suggestion controls; Tauri 2 shell + CSP + minimal capability + icons; `cargo check` passes. Installer/signing gap. |
+| 9 Other providers, discovery, onboarding, local models, MCP/hooks | done with gaps (see below) | Codex, OpenCode CLI, Claude Code CLI, Antigravity CLI (`agy`), Anthropic Messages API, OpenAI-compatible/local HTTP, ACP, plus catalog/connect for API modes (OpenCode Inference, Gemini API, OpenAI, OpenRouter) and guided entries for Grok Build ACP, Kiro, Pi, Muse Code, fx and ACP Registry (`docs/PROVIDERS.md`); discovery; MCP registry; hooks; repo-index. Gaps listed below. |
+| 10 Packaging, CI, docs, release | done | CI/release workflows, deny/gitleaks configs, Dependabot, READMEs, CHANGELOG, PROGRESS; GitHub feature suggestions (`hive suggest`) and release update checker/self-updater (`hive update --check/--install`); tag/release cut at v0.1.0 and follow-up changes on `main`. |
 
 ## Phase 9 details and known gaps
 
@@ -55,6 +55,29 @@ done, what was actually measured, and what is deliberately / honestly not done.
   (allow/deny/session/cancel mapped to ACP option kinds) and `session/cancel`. Not implemented:
   `session/load`/`resume`/`list`/`close`/`delete`, client-side fs/terminal capabilities, MCP
   servers over ACP. Catalog is `HIVE_ACP_MODELS` (empty by default).
+- **Antigravity CLI** (`antigravity.rs`): `agy -p ... --output-format json` headless
+  completion (single JSON envelope), explicit `--model`/`--effort`, `--conversation` resume,
+  `agy models` runtime catalog (or `HIVE_ANTIGRAVITY_MODELS`), process-tree guard + timeout.
+  T3 Code runs Antigravity through ACP; HiveRoute uses the documented headless CLI mode.
+- **Anthropic Messages API** (`anthropic.rs`): `/models` + `/messages` SSE streaming, explicit
+  model, image content blocks, typed 429/401/402/5xx and stream error mapping, abort flag.
+  **Gap:** like the OpenAI-compatible backend it is a plain chat backend without an agentic
+  tool-execution loop (use Claude Code CLI for agentic runs).
+- **Provider catalog and connections** (`provider_catalog.rs`): `hive providers catalog [--json]`
+  and `hive providers connect/disconnect` manage CLI (official login) and API modes; API keys
+  live only in the OS credential store under `provider.<id>.api_key`. Connected API providers
+  are registered automatically: Anthropic (`anthropic`), OpenCode Inference (`opencode-api`),
+  Gemini OpenAI-compatible (`gemini-api`), OpenAI (`openai-api`), OpenRouter (`openrouter`).
+  Auto-routing respects `[router] allow_paid_api`; an explicit `--provider <id>` pin can select
+  an API provider while keys are present. Guided-only entries (Kiro, Pi, Muse Code, fx, ACP
+  Registry) show install/login commands and docs; Grok Build is wired through generic ACP
+  (`grok agent stdio`) when the binary is installed.
+- **GitHub suggestions and updates** (`suggest.rs`, `update.rs`): `hive suggest [--open]`
+  opens the feature-request form; `hive update --check` reads the latest GitHub Release for
+  `endeprys/hiveroute`; `hive update --install` downloads the matched archive, verifies
+  `SHA256SUMS.txt` and replaces the binary (Windows deferred helper after process exit).
+  Tested against a live GitHub check and a local end-to-end release mock; signed updates/
+  code-signature verification are not implemented (HTTPS + SHA-256 only).
 - **OpenAI-compatible / local** (`openai_compat.rs`): `/models` parsing, SSE chat completions
   with explicit model, vision image parts when enabled, 429/401/402/5xx error mapping, loopback
   validation, abort, local port discovery, key lookup from the OS credential store via

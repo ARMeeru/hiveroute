@@ -86,17 +86,35 @@ translated.
 Provider selection:
 
 - `--provider auto` (default) registers every usable provider: Codex when installed/logged in,
-  `[providers.openai_compat]` entries from `hive.toml` (API keys are looked up by credential
-  key name in the OS credential store), listening local endpoints (`local:ollama`,
-  `local:lm-studio`, `local:llama-cpp`), OpenCode, Claude Code and configured `[providers.acp]`
-  agents. Routing picks from runtime model catalogs.
+  `[providers.openai_compat]` entries from `hive.toml`, listening local endpoints, OpenCode, Claude
+  Code, Antigravity (`agy`), Grok Build ACP (when `grok` is installed), configured
+  `[providers.acp]` agents, and any API-mode providers you connected via `hive providers connect`
+  (keys in the OS credential store). Routing picks from runtime model catalogs.
 - `--provider fake` is deterministic and offline, for tests/demos.
-- `--provider codex`, `opencode`, `claude-code`, `local`, `openai-compat:<name>`,
-  `local:<name>`, `acp:<name>` pin one provider.
+- `--provider codex`, `opencode`, `claude-code`, `antigravity`, `anthropic`, `opencode-api`,
+  `gemini-api`, `openai-api`, `openrouter`, `local`, `openai-compat:<name>`, `local:<name>`,
+  `acp:<name>` pin one provider.
+
+### Providers, GitHub suggestions and updates
+
+- `hive providers catalog [--json]` lists current agents/APIs with both non-API (official CLI
+  login) and API modes: Codex, Claude, OpenCode, Antigravity, OpenRouter, local endpoints, Grok
+  Build (ACP), plus guided entries for Kiro, Pi, Muse Code, fx and the ACP Registry (GitHub
+  Copilot, Devin, Cline, Amp, Factory Droid, …). See [docs/PROVIDERS.md](docs/PROVIDERS.md) for
+  the full list, sources and current status.
+- `hive providers connect <id> --mode cli` verifies the installed CLI and shows the official
+  login command; `--mode api --key-stdin` stores an API key in the OS credential store (never in
+  argv/config). `hive providers disconnect` removes it.
+- `hive suggest [--open] [--json]` prints/opens the GitHub feature-request form.
+- `hive update --check [--json]` checks GitHub Releases; `hive update --install [--json]`
+  downloads the platform archive, verifies `SHA256SUMS.txt` and replaces the running binary.
+- The desktop app uses the real core (`hive ui snapshot --json` plus doctor/providers catalog)
+  instead of demo data, and exposes provider connection and GitHub update/feedback controls in
+  Settings.
 
 Claude Code has no runtime model-list command, so configure `HIVE_CLAUDE_MODELS` (comma
-separated ids) if you want it in the automatic catalog. ACP agents expose no standard model
-list; set `HIVE_ACP_MODELS` for the same reason.
+separated ids) if you want it in the automatic catalog. Antigravity uses `agy models` (or
+`HIVE_ANTIGRAVITY_MODELS` as an override); ACP agents use `HIVE_ACP_MODELS`.
 
 ### Desktop (Tauri 2 + Svelte 5)
 
@@ -144,6 +162,7 @@ live Codex/Tauri installer tests, fuzz/mutation runs).
 - [Router policy](docs/ROUTER_POLICY.md)
 - [Security model](docs/SECURITY_MODEL.md)
 - [Privacy](docs/PRIVACY.md)
+- [Provider setup and current list](docs/PROVIDERS.md)
 - [Adding a provider](docs/ADD_PROVIDER.md)
 - [Provider research](docs/research/providers.md)
 - [Codex App Server research](docs/research/codex-app-server.md)

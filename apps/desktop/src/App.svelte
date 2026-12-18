@@ -6,6 +6,8 @@
   import * as fmt from './lib/format';
   import { statsToCsv, statsToJson } from './lib/export';
   import { createBridge, isTauriRuntime } from './lib/bridge';
+  import ProvidersPanel from './lib/ProvidersPanel.svelte';
+  import GitHubUpdates from './lib/GitHubUpdates.svelte';
   import type {
     ApprovalItem,
     ApprovalKind,
@@ -55,13 +57,10 @@
 
   let showOnboarding = false;
   let onboardingStep = 0;
-  let mockSignedOut = false;
-  let onboardingScanned = false;
 
   let showPalette = false;
   let paletteQuery = '';
   let showShortcuts = false;
-  let demoEmpty = false;
   let dismissedIds: string[] = [];
   let settingsDraft: SettingsUi = JSON.parse(JSON.stringify(snap.settings));
   let diagnosticsCopied = false;
@@ -117,12 +116,17 @@
     return filterOk && (!q || th.title.toLowerCase().includes(q) || th.model.toLowerCase().includes(q));
   });
   $: selectedThread = selectedThreadId ? snap.threads.find((th) => th.id === selectedThreadId) ?? null : null;
-  $: boardTasks = demoEmpty ? [] : snap.tasks.filter((t) => !selectedThreadId || t.threadId === selectedThreadId);
+  $: boardTasks = snap.tasks.filter((t) => !selectedThreadId || t.threadId === selectedThreadId);
   $: pendingApprovals = snap.approvals.filter((a) => a.status === 'pending');
   $: weekly = snap.limits.find((l) => l.kind === 'weekly');
   $: fiveHour = snap.limits.find((l) => l.kind === '5h');
   $: activeTaskCount = snap.tasks.filter((t) => t.status === 'running' || t.status === 'waiting_approval').length;
   $: visibleNotifications = snap.notifications.filter((n) => !dismissedIds.includes(n.id)).slice(0, 4);
+  $: fallbackLabel = snap.settings.fallback.filter((f) => f.enabled).map((f) => f.label).join(' → ');
+  $: connectedProviders = snap.providers.filter((p) => p.connected).length;
+  $: installedProviders = snap.providers.filter((p) => p.installed).length;
+  $: codexBinaryCheck = snap.doctor.checks.find((c) => c.name === 'codex_binary');
+  $: codexAuthCheck = snap.doctor.checks.find((c) => c.name === 'codex_auth');
   $: routerPreview = computeRouterPreview(goal, mode, modelChoice, weekly?.remainingPct ?? 100);
   $: statsModels = Array.from(new Set(snap.stats.rows.map((r) => r.model)));
   $: visibleStatsRows = statsFilterModel === 'all' ? snap.stats.rows : snap.stats.rows.filter((r) => r.model === statsFilterModel);
@@ -170,7 +174,7 @@
       nowMs = Date.now();
     }, 60000);
 
-    // Deep links for demos/screenshots/tests: ?view=stats&theme=light&lang=ru&empty=1&signedOut=1
+    // Deep links for screenshots/tests: ?view=stats&theme=light&lang=ru
     const params = new URLSearchParams(window.location.search);
     const qView = params.get('view');
     const qTheme = params.get('theme');
@@ -184,8 +188,6 @@
       setLocale(qLang);
       settingsDraft.language = qLang;
     }
-    if (params.get('empty') === '1') demoEmpty = true;
-    if (params.get('signedOut') === '1') mockSignedOut = true;
     if (qView === 'onboarding') {
       showOnboarding = true;
       view = 'onboarding';
@@ -285,7 +287,6 @@
     const text = goal;
     goal = '';
     attachments = [];
-    demoEmpty = false;
     selectedThreadId = null;
     view = 'workspace';
     await bridge.submitTask(text, opts);
@@ -307,7 +308,6 @@
     planPreview = null;
     goal = '';
     attachments = [];
-    demoEmpty = false;
     selectedThreadId = null;
     view = 'workspace';
     await bridge.confirmPlan(plan);
@@ -514,8 +514,6 @@
       { id: 'theme', label: tr('cmdLight'), hint: '', run: () => { cycleTheme(); } },
       { id: 'lang', label: tr('cmdLanguage'), hint: '', run: () => { toggleLanguage(); } },
       { id: 'onboarding', label: tr('cmdOnboarding'), hint: '', run: () => { showOnboarding = true; openView('onboarding'); } },
-      { id: 'empty', label: 'Show empty board (demo)', hint: '', run: () => { demoEmpty = true; selectedThreadId = null; openView('workspace'); } },
-      { id: 'reset', label: 'Reset demo workspace', hint: '', run: () => { demoEmpty = false; selectedThreadId = null; void bridge.resetDemo(); } },
     ];
   }
 
@@ -612,8 +610,13 @@
   function statusSummary() {
     return `${activeTaskCount} ${tr('active')} · ${snap.tasks.length} ${tr('agents')}`;
   }
-  function resetSignedOutDemo() {
-    mockSignedOut = false;
+  async function rescanProviders() {
+    await bridge.runDoctor();
+    await bridge.refreshProviders?.();
+  }
+  function openProvidersSettings() {
+    openView('settings');
+    setTimeout(() => document.getElementById('settings-providers')?.scrollIntoView({ block: 'start' }), 0);
   }
 </script>
 
@@ -660,8 +663,12 @@
         </div>
       {/if}
     </div>
-    <span class="pill accent hide-sm" title={tr('activeProvider')}>Codex {snap.doctor.versions.codex}</span>
-    <span class="pill hide-sm" title={tr('fallbackChain')}>runtime-fast → local → paid</span>
+    {#if snap.doctor.versions.codex}
+      <span class="pill accent hide-sm" title={tr('activeProvider')}>Codex {snap.doctor.versions.codex}</span>
+    {/if}
+    {#if fallbackLabel}
+      <span class="pill hide-sm" title={tr('fallbackChain')}>{fallbackLabel}</span>
+    {/if}
     {#if weekly && weekly.remainingPct < 30}
       <span class="pill warn">{tr('economyMode')}</span>
     {/if}
@@ -688,11 +695,14 @@
             <button class="btn ghost small" aria-label="Collapse sidebar" onclick={() => (sidebarCollapsed = true)}>‹</button>
           </div>
           <select class="select project-select" aria-label={tr('project')} value={snap.activeProjectId}>
+            {#if snap.projects.length === 0}
+              <option value="">{tr('noProject')}</option>
+            {/if}
             {#each snap.projects as p}
               <option value={p.id}>{p.name}</option>
             {/each}
           </select>
-          <div class="thread-meta" style="margin-top:5px">{activeProject?.branch} · {activeProject?.rootPath}</div>
+          <div class="thread-meta" style="margin-top:5px">{activeProject ? `${activeProject.branch} · ${activeProject.rootPath}` : tr('noProject')}</div>
         </div>
         <div class="side-section">
           <div class="side-title"><span>{tr('searchHistory')}</span></div>
@@ -728,7 +738,7 @@
           {/each}
         </div>
         <div class="sidebar-foot">
-          {tr('lastUpdated', { time: fmt.formatResetIn(nowMs - 1000, nowMs) })} · {isTauriRuntime() ? 'Tauri bridge' : 'Mock bridge'}
+          {tr('lastUpdated', { time: fmt.formatResetIn(nowMs - 1000, nowMs) })} · {isTauriRuntime() ? tr('desktopBridge') : tr('browserPreview')}
         </div>
       </aside>
     {:else}
@@ -749,7 +759,7 @@
           <div class="view-head">
             <div>
               <h1>{tr('board')}</h1>
-              <p>{selectedThread ? `${selectedThread.title} · ${tr(STATUS_KEY[selectedThread.status])}` : `${activeProject?.name} · ${selectedThreadId ? '' : tr('all')} ${tr('threads')}`} · {statusSummary()} · {weekly ? `${tr('weekly')} ${fmt.formatPct(weekly.remainingPct)}%` : ''}</p>
+              <p>{selectedThread ? `${selectedThread.title} · ${tr(STATUS_KEY[selectedThread.status])}` : `${activeProject?.name ?? tr('noProject')} · ${selectedThreadId ? '' : tr('all')} ${tr('threads')}`} · {statusSummary()} · {weekly ? `${tr('weekly')} ${fmt.formatPct(weekly.remainingPct)}%` : ''}</p>
             </div>
             <div class="view-actions">
               <div class="seg" role="group" aria-label="Board view">
@@ -762,15 +772,15 @@
             </div>
           </div>
 
-          {#if demoEmpty || boardTasks.length === 0}
+          {#if boardTasks.length === 0}
             <div class="empty" role="status">
               <div class="brand-mark" aria-hidden="true" style="width:34px;height:34px;font-size:16px">H</div>
               <h2>{tr('emptyBoardTitle')}</h2>
               <p>{tr('emptyBoardBody')}</p>
               <div class="example-list">
-                <button class="btn small" onclick={() => { goal = tr('emptyExampleBug'); demoEmpty = false; }}>{tr('emptyExampleBug')}</button>
-                <button class="btn small" onclick={() => { goal = tr('emptyExampleFeature'); demoEmpty = false; }}>{tr('emptyExampleFeature')}</button>
-                <button class="btn small" onclick={() => { goal = tr('emptyExampleAudit'); demoEmpty = false; }}>{tr('emptyExampleAudit')}</button>
+                <button class="btn small" onclick={() => { goal = tr('emptyExampleBug'); }}>{tr('emptyExampleBug')}</button>
+                <button class="btn small" onclick={() => { goal = tr('emptyExampleFeature'); }}>{tr('emptyExampleFeature')}</button>
+                <button class="btn small" onclick={() => { goal = tr('emptyExampleAudit'); }}>{tr('emptyExampleAudit')}</button>
               </div>
             </div>
           {:else if boardView === 'cards'}
@@ -946,62 +956,79 @@
 
               {#if onboardingStep === 0}
                 <div class="panel-card">
-                  <div class="kv"><span>codex (PATH / standard installs)</span><strong style="color:var(--ok)">{tr('onboardingDetected')} · codex-cli 0.174.0</strong></div>
-                  <div class="kv"><span>C:\Users\you\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe</span><strong>{tr('onboardingHealthy')}</strong></div>
-                  <div class="kv"><span>WSL Ubuntu</span><strong class="muted">{tr('onboardingNotFound')} · {tr('offline')}</strong></div>
-                  <div class="kv"><span>fixtures/schemas/0.174.0</span><strong style="color:var(--ok)">present</strong></div>
+                  {#if snap.doctor.checks.length === 0}
+                    <div class="kv"><span>Codex</span><strong class="muted">{tr('notCheckedYet')}</strong></div>
+                  {:else}
+                    {#each snap.doctor.checks.filter((c) => c.name.startsWith('codex')) as check}
+                      <div class="kv">
+                        <span class="mono">{check.name}</span>
+                        <strong style={`color:${check.status === 'ok' ? 'var(--ok)' : check.status === 'warn' ? 'var(--warn)' : 'var(--err)'}`}>
+                          {check.status === 'ok' ? '✓' : check.status === 'warn' ? '!' : '✕'} {check.detail}
+                        </strong>
+                      </div>
+                    {/each}
+                  {/if}
                   <div class="chips">
-                    <button class="btn small" onclick={() => { onboardingScanned = true; }}>Re-scan</button>
-                    {#if onboardingScanned}<span class="pill ok">{tr('onboardingHealthy')}</span>{/if}
+                    <button class="btn small" onclick={rescanProviders}>{tr('runChecks')}</button>
                   </div>
                 </div>
                 <div class="info-banner">{tr('onboardingFindCodexBody')}</div>
               {:else if onboardingStep === 1}
-                {#if mockSignedOut}
+                {#if codexAuthCheck && codexAuthCheck.status !== 'ok'}
                   <div class="error-banner" role="alert">
                     <div>
                       <h3><span aria-hidden="true">✕</span> {tr('errorLoginTitle')}</h3>
-                      <p>{tr('errorLoginBody')}</p>
+                      <p>{codexAuthCheck.detail}</p>
                     </div>
                     <div class="view-actions">
-                      <button class="btn small primary" onclick={resetSignedOutDemo}>{tr('errorRetry')}</button>
+                      <button class="btn small primary" onclick={rescanProviders}>{tr('errorRetry')}</button>
                     </div>
                   </div>
                 {:else}
                   <div class="panel-card">
-                    <div class="kv"><span>account/read</span><strong style="color:var(--ok)">✓ chatgpt · plan=plus</strong></div>
-                    <div class="kv"><span>Auth source</span><strong>official codex login (never read or copied)</strong></div>
-                    <div class="kv"><span>Account/rateLimits/read</span><strong>available · 2 windows</strong></div>
+                    <div class="kv"><span class="mono">codex_auth</span><strong style="color:var(--ok)">{codexAuthCheck ? `✓ ${codexAuthCheck.detail}` : tr('notCheckedYet')}</strong></div>
+                    <div class="kv"><span>{tr('authSource')}</span><strong>{tr('authSourceOfficial')}</strong></div>
                   </div>
                 {/if}
-                <label class="check-row"><input type="checkbox" bind:checked={mockSignedOut} /> Simulate Codex signed-out error state</label>
                 <div class="info-banner mono">$ codex login</div>
               {:else if onboardingStep === 2}
-                <div class="panel-card">
-                  <div class="kv"><span>Codex (official app-server)</span><strong style="color:var(--ok)">connected · subscription</strong></div>
-                  <div class="kv"><span>OpenCode / Claude Code</span><strong class="muted">not installed · optional</strong></div>
-                  <div class="kv"><span>Ollama · LM Studio · llama.cpp</span><strong class="muted">not detected · optional local tiers</strong></div>
-                  <div class="kv"><span>OpenAI-compatible API</span><strong>fallback only · paid · disabled</strong></div>
-                  <div class="kv"><span>ACP agent command</span><strong class="muted">configure in hive.toml</strong></div>
-                </div>
-                <div class="info-banner">Local models occupy lower tiers and the end of the fallback chain. Paid APIs are never used unless you explicitly enable them.</div>
+                {#if snap.providers.length === 0}
+                  <div class="panel-card">
+                    <p class="muted" style="margin:0">{tr('providersEmpty')}</p>
+                    <div class="chips"><button class="btn small" onclick={() => bridge.refreshProviders?.()}>{tr('providersRefresh')}</button></div>
+                  </div>
+                {:else}
+                  <div class="panel-card">
+                    {#each snap.providers as provider (provider.id)}
+                      {@const authenticatedModes = provider.modes.filter((m) => m.authenticated === true).length}
+                      <div class="kv">
+                        <span>{provider.name} · {provider.category}</span>
+                        <strong style={provider.connected ? 'color:var(--ok)' : ''} class={provider.connected ? '' : 'muted'}>
+                          {provider.connected ? tr('providerConnected') : provider.installed ? tr('providerInstalled') : tr('providerNotInstalled')}{#if authenticatedModes > 0} · {tr('providerAuthenticated')}{/if}
+                        </strong>
+                      </div>
+                    {/each}
+                    <div class="chips">
+                      <span class="pill">{tr('providersConnectedCount', { connected: connectedProviders, total: snap.providers.length })}</span>
+                      <span class="pill">{tr('providerInstalled')}: {installedProviders}</span>
+                      <button class="btn small" onclick={openProvidersSettings}>{tr('providersOpenSettings')}</button>
+                    </div>
+                  </div>
+                {/if}
+                <div class="info-banner">{tr('onboardingProvidersBody')}</div>
               {:else if onboardingStep === 3}
                 <div class="panel-card">
-                  <div class="kv"><span>qwen2.5-coder-14b (local)</span><strong>JSON 100% · tools 90% · tiny edit 80% → <span style="color:var(--ok)">benchmark passed</span></strong></div>
-                  <div class="kv"><span>Local classifier</span><strong>rules active · local LLM disabled (optional)</strong></div>
-                  <div class="kv"><span>Eval set</span><strong>68 labeled tasks · 9 traps · PASS</strong></div>
+                  <div class="kv"><span>{tr('benchmarkStatus')}</span><strong class="muted">{connectedProviders > 0 ? tr('benchmarkProvidersConnected', { n: connectedProviders }) : tr('benchmarkNeedsConnection')}</strong></div>
                 </div>
-                <div class="info-banner">Benchmarks run on connect and feed model health; a failed benchmark keeps the model out of routing.</div>
+                <div class="info-banner">{tr('onboardingBenchmarkBody')}</div>
               {:else}
                 <div class="panel-card">
-                  <div class="kv"><span>{tr('securityProfile')}</span><strong>workspace-write (default)</strong></div>
-                  <div class="kv"><span>{tr('securityNetwork')}</span><strong>deny (allowlist only)</strong></div>
-                  <div class="kv"><span>Approvals</span><strong>explicit · allow for session 30 min, scoped</strong></div>
-                  <div class="kv"><span>Secret scanner</span><strong>blocks outbound prompts with secrets</strong></div>
-                  <div class="kv"><span>Reserve</span><strong>15% weekly · critical 10% → fallback</strong></div>
-                  <div class="kv"><span>Audit log</span><strong>append-only, hash-chained</strong></div>
+                  <div class="kv"><span>{tr('securityProfile')}</span><strong>{snap.settings.securityProfile}</strong></div>
+                  <div class="kv"><span>{tr('securityNetwork')}</span><strong>{snap.settings.networkPolicy}</strong></div>
+                  <div class="kv"><span>Approvals</span><strong>session {snap.settings.sessionMinutes} min</strong></div>
+                  <div class="kv"><span>Reserve</span><strong>{snap.settings.reservePct}%</strong></div>
                 </div>
-                <div class="info-banner">Untrusted data (files, web pages, issues, tool output) is wrapped in delimited blocks and can never change policies, thresholds or the fallback chain.</div>
+                <div class="info-banner">{tr('onboardingSecurityBody')}</div>
               {/if}
 
               <div class="onboarding-actions">
@@ -1192,7 +1219,7 @@
             <div class="stat-card">
               <span class="stat-label">{tr('diagnosticsConfig')}</span>
               <span class="stat-value" style={`color:${snap.doctor.status === 'ok' ? 'var(--ok)' : snap.doctor.status === 'fail' ? 'var(--err)' : 'var(--warn)'}`}>{snap.doctor.status.toUpperCase()}</span>
-              <span class="muted">{snap.doctor.auditOk ? '✓ ' + tr('diagnosticsAudit') + ' verified' : '✕ ' + tr('diagnosticsAudit')}</span>
+              <span class="muted">{snap.doctor.checks.length > 0 ? (snap.doctor.auditOk ? '✓ ' + tr('diagnosticsAudit') + ' verified' : '✕ ' + tr('diagnosticsAudit')) : tr('notCheckedYet')}</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">{tr('diagnosticsMetrics')}</span>
@@ -1202,9 +1229,9 @@
             </div>
             <div class="stat-card">
               <span class="stat-label">{tr('diagnosticsVersions')}</span>
-              <div class="kv"><span>HiveRoute</span><strong>{snap.doctor.versions.hive} · protocol {snap.doctor.versions.protocol}</strong></div>
-              <div class="kv"><span>Codex</span><strong>{snap.doctor.versions.codex}</strong></div>
-              <div class="kv"><span>Git / Node</span><strong>{snap.doctor.versions.git} · {snap.doctor.versions.node}</strong></div>
+              <div class="kv"><span>HiveRoute</span><strong>{snap.doctor.versions.hive || '—'}{#if snap.doctor.versions.protocol} · protocol {snap.doctor.versions.protocol}{/if}</strong></div>
+              <div class="kv"><span>Codex</span><strong>{snap.doctor.versions.codex || '—'}</strong></div>
+              <div class="kv"><span>Git / Node</span><strong>{snap.doctor.versions.git || '—'} · {snap.doctor.versions.node || '—'}</strong></div>
             </div>
           </div>
           <div class="table-wrap" style="margin-bottom:10px">
@@ -1217,22 +1244,37 @@
                     <td><span class="pill {c.status === 'ok' ? 'ok' : c.status === 'warn' ? 'warn' : 'err'}">{c.status === 'ok' ? '✓ ' + tr('diagnosticsOk') : c.status === 'warn' ? '! ' + tr('diagnosticsWarn') : '✕ ' + tr('diagnosticsFail')}</span></td>
                     <td>{c.detail}</td>
                   </tr>
+                {:else}
+                  <tr><td colspan="3" class="muted">{tr('notCheckedYet')}</td></tr>
                 {/each}
               </tbody>
             </table>
           </div>
           <div class="setting-block">
             <h3>{tr('diagnosticsVersions')} & paths</h3>
-            <div class="kv"><span>{tr('diagnosticsDataDir')}</span><strong>{snap.doctor.paths.dataDir}</strong></div>
-            <div class="kv"><span>{tr('diagnosticsDbPath')}</span><strong>{snap.doctor.paths.dbPath}</strong></div>
-            <div class="kv"><span>{tr('diagnosticsConfig')}</span><strong>{snap.doctor.paths.configPath}</strong></div>
-            <div class="kv"><span>Snapshots</span><strong>{snap.doctor.paths.snapshots}</strong></div>
+            <div class="kv"><span>{tr('diagnosticsDataDir')}</span><strong>{snap.doctor.paths.dataDir || '—'}</strong></div>
+            <div class="kv"><span>{tr('diagnosticsDbPath')}</span><strong>{snap.doctor.paths.dbPath || '—'}</strong></div>
+            <div class="kv"><span>{tr('diagnosticsConfig')}</span><strong>{snap.doctor.paths.configPath || '—'}</strong></div>
+            <div class="kv"><span>Snapshots</span><strong>{snap.doctor.paths.snapshots || '—'}</strong></div>
           </div>
           <div class="setting-block" style="margin-top:10px">
             <h3>{tr('diagnosticsHealth')}</h3>
-            <div class="kv"><span>codex · subscription</span><strong style="color:var(--ok)">closed ✓ 0 failures</strong></div>
-            <div class="kv"><span>local · ollama</span><strong style="color:var(--ok)">closed ✓ (offline optional)</strong></div>
-            <div class="kv"><span>api · openai-compatible</span><strong class="muted">disabled · fallback only</strong></div>
+            {#if snap.providers.length === 0}
+              <p class="muted" style="margin:0">{tr('providersEmpty')}</p>
+              <button class="btn small" onclick={() => bridge.refreshProviders?.()}>{tr('providersRefresh')}</button>
+            {:else}
+              {#each snap.providers as provider (provider.id)}
+                <div class="kv">
+                  <span>{provider.name} · {provider.category}</span>
+                  <strong style={provider.connected ? 'color:var(--ok)' : ''} class={provider.connected ? '' : 'muted'}>
+                    {provider.connected ? `✓ ${tr('providerConnected')}` : provider.installed ? tr('providerInstalled') : tr('providerNotInstalled')}
+                  </strong>
+                </div>
+              {/each}
+            {/if}
+          </div>
+          <div style="margin-top:10px">
+            <GitHubUpdates bridge={bridge} tr={tr} update={snap.update} currentVersion={snap.doctor.versions.hive} />
           </div>
         {:else if view === 'settings'}
           <div class="view-head">
@@ -1245,11 +1287,11 @@
             </div>
           </div>
           <div class="settings-grid">
+            <ProvidersPanel providers={snap.providers} {bridge} {tr} allowPaidApi={settingsDraft.allowPaidApi} />
+
             <section class="setting-block">
-              <h3>⇄ {tr('settingsProviders')}</h3>
-              <div class="kv"><span>Codex (official app-server)</span><strong style="color:var(--ok)">connected · chatgpt plus</strong></div>
-              <div class="kv"><span>Ollama · LM Studio · llama.cpp</span><strong class="muted">optional local endpoints</strong></div>
-              <div class="check-row"><input type="checkbox" bind:checked={settingsDraft.allowPaidApi} id="set-paid" /><label for="set-paid">Allow paid OpenAI-compatible API fallback (explicit opt-in)</label></div>
+              <h3>⇄ {tr('settingsProviders')} · {tr('settingsBudgets')}</h3>
+              <div class="check-row"><input type="checkbox" bind:checked={settingsDraft.allowPaidApi} id="set-paid" /><label for="set-paid">{tr('fallbackPaid')}</label></div>
               <div class="field-grid">
                 <label class="field">Default mode
                   <select class="select" value={settingsDraft.mode} onchange={(e) => setDraft('mode', e.currentTarget.value as RoutingMode)}>
@@ -1275,6 +1317,7 @@
                         <td class="mono">{roleLabel(role)}</td>
                         <td>
                           <select class="select" aria-label={`${role} model`} value={settingsDraft.roles[role].model} onchange={(e) => updateRole(role, 'model', e.currentTarget.value)}>
+                            <option value="auto">{tr('auto')}</option>
                             <option value="runtime-deep">runtime-deep</option>
                             <option value="runtime-fast">runtime-fast</option>
                             <option value="qwen2.5-coder-14b">qwen2.5-coder-14b</option>
@@ -1394,12 +1437,10 @@
               <label class="check-row"><input type="checkbox" bind:checked={settingsDraft.notifications} /> {tr('settingsNotifications')}</label>
               <label class="check-row"><input type="checkbox" bind:checked={settingsDraft.tray} /> Tray icon &amp; background swarm</label>
               <div class="info-banner">{tr('hotkeysNote')}</div>
-              <div class="view-actions">
-                <button class="btn small" onclick={() => bridge.resetDemo()}>{tr('storageVacuum')}</button>
-                <button class="btn small danger" onclick={() => bridge.resetDemo()}>{tr('storageErase')}</button>
-              </div>
               <p class="muted" style="margin:0;font-size:11px">{tr('settingsNote')}</p>
             </section>
+
+            <GitHubUpdates bridge={bridge} tr={tr} update={snap.update} currentVersion={snap.doctor.versions.hive} />
           </div>
         {/if}
       </div>
@@ -1419,10 +1460,11 @@
             <div class="composer-controls">
               <label class="control"><span>{tr('project')}</span>
                 <select class="select" aria-label={tr('project')} value={snap.activeProjectId}>
+                  {#if snap.projects.length === 0}<option value="">{tr('noProject')}</option>{/if}
                   {#each snap.projects as p}<option value={p.id}>{p.name}</option>{/each}
                 </select>
               </label>
-              <span class="chip">{activeProject?.branch}</span>
+              {#if activeProject?.branch}<span class="chip">{activeProject.branch}</span>{/if}
               <label class="control"><span>{tr('model')}</span>
                 <select class="select" aria-label={tr('model')} bind:value={modelChoice}>
                   <option value="auto">{tr('auto')}</option>
@@ -1652,13 +1694,13 @@
     <span class="dot-sep"></span>
     <span>{tr('statusBarCodex', { version: snap.doctor.versions.codex })}</span>
     <span class="dot-sep"></span>
-    <span class="mono">{tr('statusBarGit')}: {activeProject?.branch}</span>
+    <span class="mono">{tr('statusBarGit')}: {activeProject?.branch ?? '—'}</span>
     <span class="dot-sep"></span>
-    <span class="ok">✓ {tr('statusBarChecks')}: cargo test, lint</span>
+    <span class="ok">✓ {tr('statusBarChecks')}</span>
     <span class="topbar-spacer"></span>
     <span title={tr('shortcutsNote')}>⌘K</span>
-    <span class="mono">proto v{snap.doctor.versions.protocol}</span>
-    <span class="mono">{isTauriRuntime() ? 'tauri' : 'mock'}</span>
+    <span class="mono">proto v{snap.doctor.versions.protocol || '—'}</span>
+    <span class="mono">{isTauriRuntime() ? 'tauri' : 'preview'}</span>
   </footer>
 </div>
 

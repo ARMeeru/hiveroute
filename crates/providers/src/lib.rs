@@ -8,6 +8,8 @@ use std::time::Duration;
 use thiserror::Error;
 
 pub mod acp;
+pub mod anthropic;
+pub mod antigravity;
 pub mod cli_agents;
 pub mod codex;
 pub mod discovery;
@@ -16,6 +18,8 @@ pub mod openai_compat;
 pub mod process;
 
 pub use acp::{AcpProvider, AcpProviderConfig};
+pub use anthropic::{AnthropicConfig, AnthropicProvider};
+pub use antigravity::{AntigravityConfig, AntigravityProvider};
 pub use cli_agents::{ClaudeCodeProvider, CliAgentConfig, OpenCodeProvider};
 pub use codex::{CodexProvider, CodexProviderConfig};
 pub use discovery::{detect_codex, detect_command, WslDetection};
@@ -32,6 +36,8 @@ pub enum ProviderKind {
     Codex,
     OpenCode,
     ClaudeCode,
+    Anthropic,
+    Antigravity,
     Acp,
     OpenAiCompat,
     Local,
@@ -44,6 +50,8 @@ impl ProviderKind {
             ProviderKind::Codex => "codex",
             ProviderKind::OpenCode => "opencode",
             ProviderKind::ClaudeCode => "claude-code",
+            ProviderKind::Anthropic => "anthropic",
+            ProviderKind::Antigravity => "antigravity",
             ProviderKind::Acp => "acp",
             ProviderKind::OpenAiCompat => "openai-compatible",
             ProviderKind::Local => "local",

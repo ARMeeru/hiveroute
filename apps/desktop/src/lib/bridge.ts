@@ -3,9 +3,11 @@ import { createInitialSnapshot, defaultDoctor } from './mockData';
 import type {
   ApprovalItem,
   HiveBridge,
+  InstallUpdateUi,
   LimitWindowUi,
   PlanPreviewUi,
   PlanTaskUi,
+  ProviderCatalogEntryUi,
   Role,
   RouterDecisionItem,
   RunOptionsUi,
@@ -13,6 +15,7 @@ import type {
   UiSnapshot,
   UiTask,
   Unsubscribe,
+  UpdateCheckUi,
 } from './types';
 
 const TICK_MS = 700;
@@ -42,7 +45,6 @@ export class MockBridge implements HiveBridge {
   private listeners = new Set<(snap: UiSnapshot) => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private seq = 100;
-  protected simulated = true;
 
   constructor(initial?: UiSnapshot) {
     this.snapshot = initial ?? createInitialSnapshot(Date.now());
@@ -613,61 +615,331 @@ export class MockBridge implements HiveBridge {
 
   async runDoctor(): Promise<void> {
     const doctor = defaultDoctor();
-    doctor.metrics = {
-      ...doctor.metrics,
-      routingLatencyMs: Math.round((1.4 + Math.random() * 0.9) * 10) / 10,
-      eventLagMs: Math.round(34 + Math.random() * 16),
-    };
-    if (this.snapshot.settings.networkPolicy === 'allowlist') {
-      doctor.checks = doctor.checks.map((c) => (c.name === 'config' ? { ...c, detail: `profile=${this.snapshot.settings.securityProfile} network=allowlist` } : c));
-    }
+    const connected = this.snapshot.providers.filter((p) => p.connected).length;
+    doctor.checks = [
+      {
+        name: 'config',
+        status: 'ok',
+        detail: `profile=${this.snapshot.settings.securityProfile} network=${this.snapshot.settings.networkPolicy} mode=${this.snapshot.settings.mode}`,
+      },
+      {
+        name: 'bridge',
+        status: isTauriRuntime() ? 'ok' : 'warn',
+        detail: isTauriRuntime() ? 'desktop bridge available' : 'browser preview: CLI checks need the desktop app',
+      },
+      {
+        name: 'providers',
+        status: this.snapshot.providers.length === 0 ? 'warn' : connected > 0 ? 'ok' : 'warn',
+        detail: this.snapshot.providers.length === 0 ? 'provider catalog not loaded' : `${connected} connected of ${this.snapshot.providers.length} in catalog`,
+      },
+    ];
+    doctor.status = doctor.checks.some((c) => c.status === 'fail') ? 'fail' : doctor.checks.some((c) => c.status === 'warn') ? 'degraded' : 'ok';
+    doctor.versions = { ...doctor.versions, hive: this.snapshot.doctor.versions.hive };
+    doctor.paths = { ...doctor.paths };
+    doctor.metrics = { ...this.snapshot.doctor.metrics };
     this.snapshot.doctor = doctor;
-    this.notify('Doctor checks completed — all systems healthy', 'success');
+    this.notify('Doctor checks completed (preview)', doctor.status === 'ok' ? 'success' : 'warning');
     this.emit();
   }
 
   async resetDemo(): Promise<void> {
     this.stopTimer();
     this.snapshot = createInitialSnapshot(Date.now());
-    this.notify('Demo workspace reset', 'info');
+    this.notify('Workspace data reloaded', 'info');
     this.syncTimer();
+    this.emit();
+  }
+
+  async refreshProviders(): Promise<void> {
+    // Browser preview has no CLI catalog; the desktop bridge loads it from core.
+  }
+
+  async refreshFromCore(): Promise<void> {
+    // Browser preview has no core; the desktop bridge overrides this.
+  }
+
+  async connectProvider(providerId: string, modeId: string, secret?: string): Promise<void> {
+    const provider = this.snapshot.providers.find((p) => p.id === providerId);
+    const mode = provider?.modes.find((m) => m.id === modeId);
+    if (!provider || !mode) return;
+    const needsSecret = mode.transport.toLowerCase().includes('api') || Boolean(mode.credentialKey);
+    if (needsSecret) {
+      if (!secret) {
+        this.notify(`${provider.name}: API key required`, 'warning');
+        this.emit();
+        return;
+      }
+      mode.connected = true;
+      mode.authenticated = true;
+    } else if (!mode.installed) {
+      this.notify(`${provider.name}: ${mode.label} is not installed`, 'warning');
+      this.emit();
+      return;
+    } else {
+      mode.connected = true;
+      if (mode.authenticated !== null) mode.authenticated = true;
+    }
+    provider.connected = provider.modes.some((m) => m.connected);
+    provider.installed = provider.modes.some((m) => m.installed);
+    this.notify(`${provider.name}: ${mode.label} connected`, 'success');
+    this.emit();
+  }
+
+  async disconnectProvider(providerId: string, modeId: string): Promise<void> {
+    const provider = this.snapshot.providers.find((p) => p.id === providerId);
+    const mode = provider?.modes.find((m) => m.id === modeId);
+    if (!provider || !mode) return;
+    mode.connected = false;
+    mode.authenticated = false;
+    provider.connected = provider.modes.some((m) => m.connected);
+    this.notify(`${provider.name}: ${mode.label} disconnected`, 'info');
+    this.emit();
+  }
+
+  async openUrl(_url: string): Promise<void> {
+    // Browser preview cannot open external URLs through the desktop shell.
+  }
+
+  async checkUpdate(): Promise<void> {
+    const current = this.snapshot.doctor.versions.hive || '0.1.0';
+    this.snapshot.update = {
+      current,
+      latest: null,
+      updateAvailable: false,
+      releaseUrl: null,
+      releaseName: null,
+      publishedAt: null,
+      notes: null,
+      assetName: null,
+      assetUrl: null,
+      checksumUrl: null,
+      checkedAt: new Date().toISOString(),
+      error: 'GitHub update check requires the desktop app',
+    };
+    this.notify('GitHub update check requires the desktop app', 'warning');
+    this.emit();
+  }
+
+  async installUpdate(): Promise<void> {
+    if (this.snapshot.update) {
+      this.snapshot.update = { ...this.snapshot.update, error: 'Update install requires the desktop app' };
+    }
+    this.notify('Update install requires the desktop app', 'warning');
+    this.emit();
+  }
+
+  async openSuggestion(): Promise<void> {
+    this.notify('GitHub feature requests require the desktop app', 'warning');
     this.emit();
   }
 }
 
-/** Desktop shell bridge: tries the real core CLI through Tauri invoke, falls back to local simulation. */
+/** Desktop shell bridge: talks to the real hive core through Tauri invoke. */
 export class TauriBridge extends MockBridge {
   private async invokeCli(args: string[]): Promise<any | null> {
     if (typeof window === 'undefined' || !(window as any).__TAURI_INTERNALS__) return null;
     try {
       const { invoke } = await import('@tauri-apps/api/core');
       const out = await invoke<string>('hive_cli', { args });
-      return JSON.parse(out);
+      return out ? JSON.parse(out) : null;
     } catch {
       return null;
     }
   }
 
-  override async runDoctor(): Promise<void> {
-    const real = await this.invokeCli(['doctor', '--json']);
-    if (real && Array.isArray(real.checks)) {
-      const status: 'ok' | 'degraded' | 'fail' = real.status ?? 'degraded';
-      this.snapshot.doctor = {
-        ...this.snapshot.doctor,
-        status,
-        checks: real.checks.map((c: any) => ({ name: String(c.name), status: c.status === 'ok' ? 'ok' : c.status === 'warn' ? 'warn' : 'fail', detail: String(c.detail) })),
-        paths: { ...this.snapshot.doctor.paths, dataDir: real.dataDir ?? this.snapshot.doctor.paths.dataDir, dbPath: real.dbPath ?? this.snapshot.doctor.paths.dbPath },
+  private async invokeTauri<T>(command: string, args: Record<string, unknown>): Promise<T> {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return invoke<T>(command, args);
+  }
+
+  override subscribe(listener: (snap: UiSnapshot) => void): Unsubscribe {
+    const unsub = super.subscribe(listener);
+    void this.refreshFromCore();
+    return unsub;
+  }
+
+  private applyDoctor(current: UiSnapshot['doctor'], real: any): UiSnapshot['doctor'] {
+    if (!real || !Array.isArray(real.checks)) return current;
+    return {
+      ...current,
+      status: real.status === 'ok' || real.status === 'fail' ? real.status : 'degraded',
+      checks: real.checks.map((c: any) => ({
+        name: String(c.name),
+        status: c.status === 'ok' ? 'ok' : c.status === 'warn' ? 'warn' : 'fail',
+        detail: String(c.detail ?? ''),
+      })),
+      versions: {
+        hive: String(real.versions?.hive ?? real.hiveVersion ?? current.versions.hive),
+        protocol: String(real.versions?.protocol ?? current.versions.protocol),
+        codex: String(real.versions?.codex ?? current.versions.codex),
+        git: String(real.versions?.git ?? current.versions.git),
+        node: String(real.versions?.node ?? current.versions.node),
+      },
+      paths: {
+        ...current.paths,
+        ...(real.paths ?? {}),
+        dataDir: String(real.dataDir ?? real.paths?.dataDir ?? current.paths.dataDir),
+        dbPath: String(real.dbPath ?? real.paths?.dbPath ?? current.paths.dbPath),
+        configPath: String(real.configPath ?? real.paths?.configPath ?? current.paths.configPath),
+      },
+      auditOk: Boolean(real.auditOk ?? current.auditOk),
+    };
+  }
+
+  override async refreshFromCore(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    const [uiSnapshot, doctor, catalog] = await Promise.all([
+      this.invokeCli(['ui', 'snapshot', '--json']),
+      this.invokeCli(['doctor', '--json']),
+      this.invokeCli(['providers', 'catalog', '--json']),
+    ]);
+    let changed = false;
+    if (uiSnapshot && typeof uiSnapshot === 'object' && !Array.isArray(uiSnapshot)) {
+      this.snapshot = {
+        ...this.snapshot,
+        ...uiSnapshot,
+        providers: Array.isArray(uiSnapshot.providers) ? uiSnapshot.providers : this.snapshot.providers,
+        update: uiSnapshot.update ?? this.snapshot.update,
       };
-      this.notify(status === 'ok' ? 'Doctor checks completed via hive core' : `Doctor via hive core: ${status}`, status === 'ok' ? 'success' : 'warning');
+      changed = true;
+    }
+    if (doctor && Array.isArray(doctor.checks)) {
+      this.snapshot.doctor = this.applyDoctor(this.snapshot.doctor, doctor);
+      changed = true;
+    }
+    if (Array.isArray(catalog)) {
+      this.snapshot.providers = catalog as ProviderCatalogEntryUi[];
+      changed = true;
+    }
+    if (changed) this.emit();
+  }
+
+  override async refreshProviders(): Promise<void> {
+    if (!isTauriRuntime()) {
+      this.notify('Provider catalog requires the desktop app', 'warning');
       this.emit();
       return;
     }
-    return super.runDoctor();
+    const catalog = await this.invokeCli(['providers', 'catalog', '--json']);
+    if (Array.isArray(catalog)) {
+      this.snapshot.providers = catalog as ProviderCatalogEntryUi[];
+      this.emit();
+    } else {
+      this.notify('Could not load provider catalog from hive core', 'error');
+      this.emit();
+    }
+  }
+
+  override async connectProvider(providerId: string, modeId: string, secret?: string): Promise<void> {
+    if (!isTauriRuntime()) return super.connectProvider(providerId, modeId, secret);
+    try {
+      const out = await this.invokeTauri<string>('hive_provider_connect', { provider: providerId, mode: modeId, secret: secret ?? '' });
+      let message = `Connected ${providerId} / ${modeId}`;
+      try {
+        const parsed = out ? JSON.parse(out) : null;
+        if (parsed?.message) message = String(parsed.message);
+      } catch {
+        /* stdout is not always JSON */
+      }
+      this.notify(message, 'success');
+      await this.refreshProviders();
+      await this.refreshFromCore();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.notify(message, 'error');
+      this.emit();
+      throw err;
+    }
+  }
+
+  override async disconnectProvider(providerId: string, modeId: string): Promise<void> {
+    if (!isTauriRuntime()) return super.disconnectProvider(providerId, modeId);
+    try {
+      await this.invokeTauri<string>('hive_provider_disconnect', { provider: providerId, mode: modeId });
+      this.notify(`Disconnected ${providerId} / ${modeId}`, 'info');
+      await this.refreshProviders();
+      await this.refreshFromCore();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.notify(message, 'error');
+      this.emit();
+      throw err;
+    }
+  }
+
+  override async openUrl(url: string): Promise<void> {
+    if (!/^https:\/\//i.test(url)) {
+      this.notify('Only https links can be opened', 'warning');
+      this.emit();
+      return;
+    }
+    try {
+      await this.invokeTauri<void>('hive_open_url', { url });
+    } catch (err) {
+      this.notify(err instanceof Error ? err.message : String(err), 'error');
+      this.emit();
+    }
+  }
+
+  override async checkUpdate(): Promise<void> {
+    if (!isTauriRuntime()) return super.checkUpdate();
+    const result = await this.invokeCli(['update', '--check', '--json']);
+    if (result && typeof result === 'object') {
+      this.snapshot.update = result as UpdateCheckUi;
+      this.notify(result.error ? String(result.error) : result.updateAvailable ? `Update available: ${result.latest}` : 'HiveRoute is up to date', result.error ? 'warning' : 'success');
+    } else {
+      this.notify('Update check failed', 'error');
+    }
+    this.emit();
+  }
+
+  override async installUpdate(): Promise<void> {
+    if (!isTauriRuntime()) return super.installUpdate();
+    const result = (await this.invokeCli(['update', '--install', '--json'])) as InstallUpdateUi | null;
+    if (result) {
+      const suffix = result.restartRequired ? ' Restart required.' : '';
+      const message = `${result.error ?? result.message}${suffix}`.trim();
+      this.notify(message, result.error ? 'error' : 'success');
+      if (this.snapshot.update) {
+        this.snapshot.update = {
+          ...this.snapshot.update,
+          updateAvailable: result.error ? this.snapshot.update.updateAvailable : false,
+          notes: message,
+          error: result.error,
+        };
+      }
+      await this.refreshFromCore();
+    } else {
+      this.notify('Update install failed', 'error');
+    }
+    this.emit();
+  }
+
+  override async openSuggestion(): Promise<void> {
+    if (!isTauriRuntime()) return super.openSuggestion();
+    const result = await this.invokeCli(['suggest', '--open', '--json']);
+    if (result?.opened) this.notify(`Opened feature request: ${result.url}`, 'success');
+    else this.notify(result?.url ? `Feature request URL: ${result.url}` : 'Could not open the feature request page', result?.url ? 'info' : 'error');
+    this.emit();
+  }
+
+  override async runDoctor(): Promise<void> {
+    const real = await this.invokeCli(['doctor', '--json']);
+    if (real && Array.isArray(real.checks)) {
+      this.snapshot.doctor = this.applyDoctor(this.snapshot.doctor, real);
+      const status = this.snapshot.doctor.status;
+      this.notify(status === 'ok' ? 'Doctor checks completed via hive core' : `Doctor via hive core: ${status}`, status === 'ok' ? 'success' : 'warning');
+      await this.refreshProviders();
+      this.emit();
+      return;
+    }
+    this.notify('Doctor checks require the desktop app', 'warning');
+    this.emit();
   }
 
   override async submitTask(goal: string, options: RunOptionsUi): Promise<void> {
-    if (this.simulated) {
-      const provider = options.providerPin && options.providerPin !== 'codex' ? options.providerPin : 'fake';
+    {
+      const provider = options.providerPin ?? 'auto';
       const args = ['run', '--provider', provider, '--no-verify', '--ci', '--json'];
       if (options.mode) args.push('--mode', options.mode);
       if (options.modelPin) args.push('--model', options.modelPin);
@@ -684,8 +956,8 @@ export class TauriBridge extends MockBridge {
           prompt: goal,
           role: 'coder',
           status: 'done',
-          provider: String(turn.provider ?? 'fake'),
-          model: String(turn.model ?? 'runtime-deep'),
+          provider: String(turn.provider ?? 'auto'),
+          model: String(turn.model ?? 'auto'),
           effort: (turn.effort as 'low' | 'medium' | 'high') ?? 'medium',
           tier: (turn.tier as 'micro' | 'low' | 'medium' | 'high') ?? 'medium',
           progress: 1,
@@ -744,11 +1016,13 @@ export class TauriBridge extends MockBridge {
           });
         }
         this.notify(`Task completed by hive core (${task.provider}/${task.model})`, 'success');
+        await this.refreshFromCore();
         this.emit();
         return;
       }
     }
-    return super.submitTask(goal, options);
+    this.notify('Task could not be started by hive core', 'error');
+    this.emit();
   }
 }
 
@@ -756,7 +1030,19 @@ export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && Boolean((window as any).__TAURI_INTERNALS__);
 }
 
+let testBridge: HiveBridge | null = null;
+
+/** Test-only injection point: the next `createBridge()` call consumes this bridge. */
+export function setBridgeForTests(b: HiveBridge | null): void {
+  testBridge = b;
+}
+
 export function createBridge(): HiveBridge {
+  if (testBridge) {
+    const injected = testBridge;
+    testBridge = null;
+    return injected;
+  }
   return isTauriRuntime() ? new TauriBridge() : new MockBridge();
 }
 

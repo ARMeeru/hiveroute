@@ -2,8 +2,12 @@
 
 mod i18n;
 mod present;
+mod provider_catalog;
+mod suggest;
 mod tui;
 mod ui;
+mod ui_snapshot;
+mod update;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use clap_complete::{generate, Shell as CompletionShell};
@@ -26,12 +30,13 @@ use hive_core::swarm::engine::{
 };
 use hive_core::ProviderRegistry;
 use hive_providers::{
-    discovery, AcpProvider, AcpProviderConfig, AuthState, ClaudeCodeProvider, CliAgentConfig,
+    discovery, AcpProvider, AcpProviderConfig, AnthropicConfig, AnthropicProvider,
+    AntigravityConfig, AntigravityProvider, AuthState, ClaudeCodeProvider, CliAgentConfig,
     CodexProvider, CodexProviderConfig, FakeBehavior, FakeProvider, FakeScript,
     OpenAiCompatConfig as CompatProviderConfig, OpenAiCompatProvider, OpenCodeProvider, Provider,
 };
 use serde_json::{json, Value};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -164,9 +169,11 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// List provider availability and runtime model catalogs
+    /// List providers, or manage provider connections (catalog/connect/disconnect)
     Providers {
-        #[arg(long)]
+        #[command(subcommand)]
+        action: Option<ProvidersAction>,
+        #[arg(long, global = true)]
         json: bool,
     },
     /// Show current rate-limit windows (5h = 300 min, weekly = 10080 min)
@@ -248,8 +255,63 @@ enum Command {
         #[arg(value_enum)]
         shell: ShellArg,
     },
+    /// Suggested feature ideas and bug reports on GitHub
+    Suggest {
+        /// Open the GitHub issue form in the default browser
+        #[arg(long)]
+        open: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check GitHub Releases for a newer HiveRoute and optionally install it
+    Update {
+        /// Only check for an update (default when --install is omitted)
+        #[arg(long)]
+        check: bool,
+        /// Download, verify and replace the current hive binary
+        #[arg(long)]
+        install: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Interactive TUI dashboard
     Tui,
+    /// Desktop UI support endpoints (machine-readable snapshots)
+    #[command(hide = true)]
+    Ui {
+        #[command(subcommand)]
+        action: UiAction,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum ProvidersAction {
+    /// Show the full provider catalog (CLI/official-login and API modes)
+    Catalog,
+    /// Enable/verify a provider mode. API keys are read from stdin, never argv.
+    Connect {
+        provider: String,
+        #[arg(long, default_value = "cli")]
+        mode: String,
+        /// Read the API key from stdin (required for non-interactive/Tauri use)
+        #[arg(long)]
+        key_stdin: bool,
+    },
+    /// Remove a stored API key for a provider mode (CLI logins are managed by the vendor CLI)
+    Disconnect {
+        provider: String,
+        #[arg(long, default_value = "cli")]
+        mode: String,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum UiAction {
+    /// Dump the real UI snapshot (projects, tasks, stats, decisions, settings) as JSON
+    Snapshot {
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -529,6 +591,123 @@ fn register_discovered_local(reg: &mut ProviderRegistry, config: &AppConfig) -> 
     Ok(count)
 }
 
+fn register_antigravity(reg: &mut ProviderRegistry, config: &AppConfig) -> CliResult<bool> {
+    let mut cfg = AntigravityConfig::real();
+    cfg.request_timeout = Duration::from_secs(config.router.turn_timeout_secs.clamp(5, 120));
+    if discovery::detect_command(&cfg.command).installed && reg.get("antigravity").is_none() {
+        reg.register(Box::new(AntigravityProvider::new(cfg)))
+            .map_err(CliError::from)?;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+fn register_grok_acp(reg: &mut ProviderRegistry, config: &AppConfig) -> CliResult<bool> {
+    if discovery::detect_command(Path::new("grok")).installed && reg.get("acp:grok-build").is_none()
+    {
+        let mut cfg = AcpProviderConfig::new(["grok", "agent", "stdio"]);
+        cfg.request_timeout = Duration::from_secs(config.router.event_timeout_secs.clamp(5, 60));
+        reg.register(Box::new(AcpProvider::new("acp:grok-build", cfg)))
+            .map_err(CliError::from)?;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+fn register_api_provider(
+    reg: &mut ProviderRegistry,
+    config: &AppConfig,
+    runtime_id: &str,
+    transport: &str,
+    base_url: &str,
+    secret: String,
+) -> CliResult<()> {
+    match transport {
+        "anthropic-api" => {
+            let mut cfg = AnthropicConfig::new(runtime_id.to_string(), Some(secret));
+            if let Ok(override_url) = std::env::var("HIVE_ANTHROPIC_BASE_URL") {
+                if !override_url.trim().is_empty() {
+                    cfg.base_url = override_url;
+                }
+            }
+            cfg.request_timeout =
+                Duration::from_secs(config.router.turn_timeout_secs.clamp(5, 120));
+            reg.register(Box::new(AnthropicProvider::new(cfg)))
+                .map_err(CliError::from)
+        }
+        "openai-compatible" => {
+            let mut pcfg = CompatProviderConfig::paid(
+                base_url.to_string(),
+                runtime_id.to_string(),
+                Some(secret),
+            );
+            pcfg.request_timeout =
+                Duration::from_secs(config.router.turn_timeout_secs.clamp(5, 120));
+            reg.register(Box::new(OpenAiCompatProvider::new(pcfg)))
+                .map_err(CliError::from)
+        }
+        other => Err(CliError::env(format!(
+            "unsupported API transport {other:?} for provider {runtime_id}"
+        ))),
+    }
+}
+
+fn register_connected_api_providers(
+    reg: &mut ProviderRegistry,
+    config: &AppConfig,
+) -> CliResult<usize> {
+    let store = OsCredentialStore::new();
+    let mut count = 0usize;
+    for entry in provider_catalog::catalog() {
+        for mode in &entry.modes {
+            if !mode.execution || !mode.connected || mode.credential_key.is_none() {
+                continue;
+            }
+            let Some((runtime_id, transport, base_url, cred_key)) =
+                provider_catalog::api_provider_spec(&entry.id, &mode.id)
+            else {
+                continue;
+            };
+            if reg.get(&runtime_id).is_some() {
+                continue;
+            }
+            let secret = match store.get(&cred_key) {
+                Ok(Some(value)) if !value.trim().is_empty() => value,
+                _ => continue,
+            };
+            register_api_provider(reg, config, &runtime_id, &transport, &base_url, secret)?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+/// Find the catalog entry/mode that backs a runtime API provider id (e.g. `anthropic`,
+/// `opencode-api`, `gemini-api`, `openai-api`, `openrouter`).
+fn find_api_mode_for_runtime(
+    runtime_id: &str,
+) -> Option<(String, String, String, String, String, String)> {
+    for entry in provider_catalog::catalog() {
+        for mode in &entry.modes {
+            if mode.provider_id == runtime_id && mode.credential_key.is_some() {
+                let (pid, transport, base_url, cred_key) =
+                    provider_catalog::api_provider_spec(&entry.id, &mode.id)?;
+                return Some((
+                    entry.id.clone(),
+                    mode.id.clone(),
+                    pid,
+                    transport,
+                    base_url,
+                    cred_key,
+                ));
+            }
+        }
+    }
+    None
+}
+
 fn register_cli_agents(reg: &mut ProviderRegistry, config: &AppConfig) -> CliResult<usize> {
     let mut count = 0;
     let opencode = CliAgentConfig::opencode();
@@ -541,6 +720,12 @@ fn register_cli_agents(reg: &mut ProviderRegistry, config: &AppConfig) -> CliRes
     if discovery::detect_command(&claude.command).installed && reg.get("claude-code").is_none() {
         reg.register(Box::new(ClaudeCodeProvider::new(claude)))
             .map_err(CliError::from)?;
+        count += 1;
+    }
+    if register_antigravity(reg, config)? {
+        count += 1;
+    }
+    if register_grok_acp(reg, config)? {
         count += 1;
     }
     for entry in &config.providers.acp {
@@ -657,6 +842,7 @@ fn build_registry(
             count += register_configured(&mut reg)?;
             count += register_discovered_local(&mut reg, config)?;
             count += register_cli_agents(&mut reg, config)?;
+            count += register_connected_api_providers(&mut reg, config)?;
             if count == 0 {
                 return Err(CliError::env(if i18n::is_ru() {
                     format!(
@@ -758,6 +944,48 @@ fn build_registry(
             reg.register(Box::new(ClaudeCodeProvider::new(cfg)))
                 .map_err(CliError::from)?;
             Ok((reg, Some("claude-code".into())))
+        }
+        "antigravity" => {
+            let cfg = AntigravityConfig::real();
+            if !discovery::detect_command(&cfg.command).installed {
+                return Err(CliError::env(i18n::t(
+                    "Antigravity CLI (`agy`) not found. Install it from https://antigravity.google/docs/getting-started and run `agy login`.",
+                    "Antigravity CLI (`agy`) не найден. Установите его по инструкции https://antigravity.google/docs/getting-started и выполните `agy login`.",
+                )));
+            }
+            register_antigravity(&mut reg, config)?;
+            Ok((reg, Some("antigravity".into())))
+        }
+        "grok-build" | "acp:grok-build" => {
+            if !discovery::detect_command(Path::new("grok")).installed {
+                return Err(CliError::env(i18n::t(
+                    "Grok CLI (`grok`) not found. Install it, run `grok login`, and retry.",
+                    "Grok CLI (`grok`) не найден. Установите его, выполните `grok login` и повторите.",
+                )));
+            }
+            register_grok_acp(&mut reg, config)?;
+            Ok((reg, Some("acp:grok-build".into())))
+        }
+        other if find_api_mode_for_runtime(other).is_some() => {
+            let (catalog_id, mode_id, runtime_id, transport, base_url, cred_key) =
+                find_api_mode_for_runtime(other).unwrap();
+            let secret = OsCredentialStore::new()
+                .get(&cred_key)
+                .map_err(CliError::from)?
+                .filter(|v| !v.trim().is_empty())
+                .ok_or_else(|| {
+                    CliError::env(if i18n::is_ru() {
+                        format!(
+                            "API-ключ для {runtime_id} не настроен. Выполните `hive providers connect {catalog_id} --mode {mode_id} --key-stdin` или задайте ключ в Настройках."
+                        )
+                    } else {
+                        format!(
+                            "API key for {runtime_id} is not configured. Run `hive providers connect {catalog_id} --mode {mode_id} --key-stdin` or add it in Settings."
+                        )
+                    })
+                })?;
+            register_api_provider(&mut reg, config, &runtime_id, &transport, &base_url, secret)?;
+            Ok((reg, Some(runtime_id)))
         }
         other if other.starts_with("acp:") => {
             let name = other.trim_start_matches("acp:");
@@ -1196,7 +1424,251 @@ fn local_endpoint_open(port: u16) -> bool {
     std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(120)).is_ok()
 }
 
-fn cmd_providers(json_out: bool) -> CliResult<i32> {
+fn read_api_secret(key_stdin: bool) -> CliResult<String> {
+    let mut buf = String::new();
+    if key_stdin {
+        io::stdin()
+            .read_to_string(&mut buf)
+            .map_err(|e| CliError::failed(format!("failed to read API key from stdin: {e}")))?;
+    } else {
+        eprint!(
+            "{}",
+            i18n::t(
+                "API key (input is visible; paste and press Enter): ",
+                "API-ключ (ввод видимый; вставьте и нажмите Enter): "
+            )
+        );
+        let _ = io::stderr().flush();
+        io::stdin()
+            .read_line(&mut buf)
+            .map_err(|e| CliError::failed(format!("failed to read API key: {e}")))?;
+    }
+    let secret = buf.trim().to_string();
+    if secret.is_empty() {
+        return Err(CliError::env(i18n::t("API key is empty", "API-ключ пуст")));
+    }
+    Ok(secret)
+}
+
+fn cmd_provider_connect(
+    provider: &str,
+    mode: &str,
+    key_stdin: bool,
+    json_out: bool,
+) -> CliResult<i32> {
+    let entry = provider_catalog::find(provider).ok_or_else(|| {
+        CliError::env(if i18n::is_ru() {
+            format!("Неизвестный провайдер {provider:?}. Список: `hive providers catalog`.")
+        } else {
+            format!("Unknown provider {provider:?}. Run `hive providers catalog` for the list.")
+        })
+    })?;
+    let mode_def = entry.modes.iter().find(|m| m.id == mode).ok_or_else(|| {
+        let available: Vec<&str> = entry.modes.iter().map(|m| m.id.as_str()).collect();
+        CliError::env(if i18n::is_ru() {
+            format!(
+                "У провайдера {} нет режима {mode:?}. Доступно: {}.",
+                provider,
+                available.join(", ")
+            )
+        } else {
+            format!(
+                "Provider {} has no mode {mode:?}. Available: {}.",
+                provider,
+                available.join(", ")
+            )
+        })
+    })?;
+    if !mode_def.connectable {
+        let hint = mode_def
+            .login_command
+            .clone()
+            .or_else(|| mode_def.install_command.clone())
+            .or_else(|| mode_def.install_url.clone())
+            .unwrap_or_else(|| mode_def.docs_url.clone().unwrap_or_default());
+        return Err(CliError::env(if i18n::is_ru() {
+            format!(
+                "Режим {mode} провайдера {} подключается вручную. Инструкция: {hint} (документация: {}).",
+                entry.name, entry.docs_url
+            )
+        } else {
+            format!(
+                "The {mode} mode of {} is guided setup. Use: {hint} (docs: {}).",
+                entry.name, entry.docs_url
+            )
+        }));
+    }
+    if let Some(cred_key) = &mode_def.credential_key {
+        let secret = read_api_secret(key_stdin)?;
+        OsCredentialStore::new()
+            .set(cred_key, &secret)
+            .map_err(|e| CliError::env(e.to_string()))?;
+        let message = if i18n::is_ru() {
+            format!(
+                "API-ключ для {} сохранён в системном хранилище ({}).",
+                entry.name, cred_key
+            )
+        } else {
+            format!(
+                "API key for {} stored in the OS credential store ({}).",
+                entry.name, cred_key
+            )
+        };
+        if json_out {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&json!({
+                    "provider": provider,
+                    "mode": mode,
+                    "connected": true,
+                    "credentialKey": cred_key,
+                    "message": message,
+                }))?
+            );
+        } else {
+            println!("  {} {}", ui::ok_badge(), message);
+            let note = mode_def.notes.clone().unwrap_or_default();
+            if !note.is_empty() {
+                println!("  {}", ui::muted(note));
+            }
+        }
+        return Ok(EXIT_OK);
+    }
+    if !mode_def.installed {
+        let hint = mode_def
+            .install_command
+            .clone()
+            .or_else(|| mode_def.install_url.clone())
+            .unwrap_or_else(|| mode_def.docs_url.clone().unwrap_or_default());
+        return Err(CliError::env(if i18n::is_ru() {
+            format!(
+                "{} не установлен. Установка: {hint}. Документация: {}.",
+                entry.name, entry.docs_url
+            )
+        } else {
+            format!(
+                "{} is not installed. Install: {hint}. Docs: {}.",
+                entry.name, entry.docs_url
+            )
+        }));
+    }
+    let message = if let Some(login) = &mode_def.login_command {
+        if i18n::is_ru() {
+            format!(
+                "{} установлен. Если вход ещё не выполнен, выполните: `{}`.",
+                entry.name, login
+            )
+        } else {
+            format!(
+                "{} is installed. If you have not signed in yet, run: `{}`.",
+                entry.name, login
+            )
+        }
+    } else if i18n::is_ru() {
+        format!("{} установлен и готов к работе.", entry.name)
+    } else {
+        format!("{} is installed and ready.", entry.name)
+    };
+    if json_out {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({
+                "provider": provider,
+                "mode": mode,
+                "connected": true,
+                "installed": true,
+                "authenticated": mode_def.authenticated,
+                "loginCommand": mode_def.login_command,
+                "message": message,
+            }))?
+        );
+    } else {
+        println!("  {} {}", ui::ok_badge(), message);
+    }
+    Ok(EXIT_OK)
+}
+
+fn cmd_provider_disconnect(provider: &str, mode: &str, json_out: bool) -> CliResult<i32> {
+    let entry = provider_catalog::find(provider).ok_or_else(|| {
+        CliError::env(format!(
+            "Unknown provider {provider:?}. Run `hive providers catalog` for the list."
+        ))
+    })?;
+    let mode_def =
+        entry.modes.iter().find(|m| m.id == mode).ok_or_else(|| {
+            CliError::env(format!("Provider {} has no mode {mode:?}.", entry.name))
+        })?;
+    let Some(cred_key) = &mode_def.credential_key else {
+        let login = mode_def
+            .login_command
+            .clone()
+            .unwrap_or_else(|| "the provider CLI logout command".into());
+        return Err(CliError::env(if i18n::is_ru() {
+            format!(
+                "Режим {mode} использует собственный вход CLI; HiveRoute не хранит его секреты. Выход выполните командой `{login}`."
+            )
+        } else {
+            format!(
+                "The {mode} mode uses the CLI's own login; HiveRoute stores no secret for it. Sign out with `{login}`."
+            )
+        }));
+    };
+    OsCredentialStore::new()
+        .delete(cred_key)
+        .map_err(|e| CliError::env(e.to_string()))?;
+    let message = if i18n::is_ru() {
+        format!(
+            "API-ключ для {} удалён из системного хранилища.",
+            entry.name
+        )
+    } else {
+        format!(
+            "API key for {} removed from the OS credential store.",
+            entry.name
+        )
+    };
+    if json_out {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({
+                "provider": provider,
+                "mode": mode,
+                "connected": false,
+                "disconnected": true,
+                "credentialKey": cred_key,
+                "message": message,
+            }))?
+        );
+    } else {
+        println!("  {} {}", ui::ok_badge(), message);
+    }
+    Ok(EXIT_OK)
+}
+
+fn cmd_providers(action: Option<ProvidersAction>, json_out: bool) -> CliResult<i32> {
+    match action {
+        None => cmd_providers_list(json_out),
+        Some(ProvidersAction::Catalog) => {
+            let entries = provider_catalog::catalog_json();
+            if json_out {
+                println!("{}", serde_json::to_string_pretty(&entries)?);
+            } else {
+                present::providers_catalog_report(&entries);
+            }
+            Ok(EXIT_OK)
+        }
+        Some(ProvidersAction::Connect {
+            provider,
+            mode,
+            key_stdin,
+        }) => cmd_provider_connect(&provider, &mode, key_stdin, json_out),
+        Some(ProvidersAction::Disconnect { provider, mode }) => {
+            cmd_provider_disconnect(&provider, &mode, json_out)
+        }
+    }
+}
+
+fn cmd_providers_list(json_out: bool) -> CliResult<i32> {
     let config = load_config_for(None)?;
     let mut list: Vec<Value> = Vec::new();
     let codex = discovery::detect_codex();
@@ -2161,11 +2633,260 @@ fn cmd_tui() -> CliResult<i32> {
     Ok(EXIT_OK)
 }
 
+fn cmd_suggest(open: bool, json_out: bool) -> CliResult<i32> {
+    let url = suggest::suggestion_url();
+    let mut opened = false;
+    if open {
+        suggest::open_url(&url).map_err(|e| {
+            CliError::failed(if i18n::is_ru() {
+                format!("не удалось открыть браузер: {e}")
+            } else {
+                format!("failed to open browser: {e}")
+            })
+        })?;
+        opened = true;
+    }
+    if json_out {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({"url": url, "opened": opened}))?
+        );
+    } else if i18n::is_ru() {
+        println!("Идеи и сообщения об ошибках: {url}");
+        if opened {
+            println!("  Открыто в браузере.");
+        } else {
+            println!("  Запустите с --open, чтобы открыть форму в браузере.");
+        }
+    } else {
+        println!("Feature requests and bug reports: {url}");
+        if opened {
+            println!("  Opened in the default browser.");
+        } else {
+            println!("  Re-run with --open to open the form in your browser.");
+        }
+    }
+    Ok(EXIT_OK)
+}
+
+fn cmd_update(install: bool, _check: bool, json_out: bool) -> CliResult<i32> {
+    if install {
+        let result = update::install_update();
+        let failed = result.error.is_some();
+        if json_out {
+            println!("{}", serde_json::to_string_pretty(&result)?);
+        } else if i18n::is_ru() {
+            ui::print_header(
+                "Обновление",
+                &format!(
+                    "текущая версия {} · последняя {}",
+                    result.current,
+                    result.latest.as_deref().unwrap_or("неизвестно")
+                ),
+            );
+            if let Some(err) = &result.error {
+                println!("  {} {}", ui::fail_badge(), err);
+            } else {
+                println!(
+                    "  {} {}",
+                    if result.updated {
+                        ui::ok_badge()
+                    } else {
+                        ui::warn_badge()
+                    },
+                    result.message
+                );
+            }
+            if result.restart_required {
+                println!(
+                    "  {}",
+                    ui::yellow(
+                        "Бинарник будет заменён после выхода процесса — перезапустите hive."
+                    )
+                );
+            }
+            if let Some(path) = &result.installed_path {
+                println!("  {} {}", ui::muted("путь:"), ui::soft(path));
+            }
+        } else {
+            ui::print_header(
+                "Update",
+                &format!(
+                    "current {} · latest {}",
+                    result.current,
+                    result.latest.as_deref().unwrap_or("unknown")
+                ),
+            );
+            if let Some(err) = &result.error {
+                println!("  {} {}", ui::fail_badge(), err);
+            } else {
+                println!(
+                    "  {} {}",
+                    if result.updated {
+                        ui::ok_badge()
+                    } else {
+                        ui::warn_badge()
+                    },
+                    result.message
+                );
+            }
+            if result.restart_required {
+                println!(
+                    "  {}",
+                    ui::yellow(
+                        "The binary will be replaced after this process exits — restart hive."
+                    )
+                );
+            }
+            if let Some(path) = &result.installed_path {
+                println!("  {} {}", ui::muted("path:"), ui::soft(path));
+            }
+        }
+        return Ok(if failed { EXIT_FAILED } else { EXIT_OK });
+    }
+    let check = update::check_update();
+    if json_out {
+        println!("{}", serde_json::to_string_pretty(&check)?);
+        return Ok(EXIT_OK);
+    }
+    if i18n::is_ru() {
+        ui::print_header(
+            "Обновления",
+            "проверка последнего релиза на GitHub (endeprys/hiveroute)",
+        );
+        println!(
+            "  {} {}",
+            ui::muted("текущая версия:"),
+            ui::bold(&check.current)
+        );
+        if let Some(err) = &check.error {
+            println!("  {} {}", ui::warn_badge(), err);
+            println!(
+                "  {}",
+                ui::muted(
+                    "Проверьте сеть или откройте https://github.com/endeprys/hiveroute/releases"
+                )
+            );
+        } else if check.update_available {
+            let latest = check.latest.clone().unwrap_or_default();
+            println!(
+                "  {} {}",
+                ui::ok_badge(),
+                ui::green(format!("Доступна новая версия {latest}"))
+            );
+            if let Some(url) = &check.release_url {
+                println!("  {} {}", ui::muted("релиз:"), url);
+            }
+            if let Some(asset) = &check.asset_name {
+                println!("  {} {}", ui::muted("файл для вашей платформы:"), asset);
+            }
+            if let Some(notes) = &check.notes {
+                let preview: Vec<String> = notes
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .take(8)
+                    .map(|l| ui::truncate(l, 96))
+                    .collect();
+                if !preview.is_empty() {
+                    ui::print_panel("Что нового", &preview);
+                }
+            }
+            println!("  {} hive update --install", ui::muted("Установить:"));
+        } else {
+            println!(
+                "  {} {}",
+                ui::ok_badge(),
+                ui::green("Установлена последняя версия.")
+            );
+        }
+    } else {
+        ui::print_header(
+            "Updates",
+            "checking the latest GitHub release (endeprys/hiveroute)",
+        );
+        println!(
+            "  {} {}",
+            ui::muted("current version:"),
+            ui::bold(&check.current)
+        );
+        if let Some(err) = &check.error {
+            println!("  {} {}", ui::warn_badge(), err);
+            println!(
+                "  {}",
+                ui::muted(
+                    "Check your network or open https://github.com/endeprys/hiveroute/releases"
+                )
+            );
+        } else if check.update_available {
+            let latest = check.latest.clone().unwrap_or_default();
+            println!(
+                "  {} {}",
+                ui::ok_badge(),
+                ui::green(format!("New version {latest} is available"))
+            );
+            if let Some(url) = &check.release_url {
+                println!("  {} {}", ui::muted("release:"), url);
+            }
+            if let Some(asset) = &check.asset_name {
+                println!("  {} {}", ui::muted("asset for your platform:"), asset);
+            }
+            if let Some(notes) = &check.notes {
+                let preview: Vec<String> = notes
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .take(8)
+                    .map(|l| ui::truncate(l, 96))
+                    .collect();
+                if !preview.is_empty() {
+                    ui::print_panel("What's new", &preview);
+                }
+            }
+            println!("  {} hive update --install", ui::muted("Install:"));
+        } else {
+            println!(
+                "  {} {}",
+                ui::ok_badge(),
+                ui::green("You are running the latest version.")
+            );
+        }
+    }
+    Ok(EXIT_OK)
+}
+
+fn cmd_ui(action: UiAction) -> CliResult<i32> {
+    match action {
+        UiAction::Snapshot { json } => {
+            let cwd = current_dir()?;
+            let config = load_config_for(Some(&cwd))?;
+            let store = Store::open(config.db_path())?;
+            let snapshot = ui_snapshot::snapshot_json(&store, &config).map_err(CliError::from)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&snapshot)?);
+            } else {
+                let projects = snapshot["projects"]
+                    .as_array()
+                    .map(|a| a.len())
+                    .unwrap_or(0);
+                let tasks = snapshot["tasks"].as_array().map(|a| a.len()).unwrap_or(0);
+                let decisions = snapshot["decisions"]
+                    .as_array()
+                    .map(|a| a.len())
+                    .unwrap_or(0);
+                println!(
+                    "projects={} tasks={} decisions={} (use --json for the full desktop snapshot)",
+                    projects, tasks, decisions
+                );
+            }
+            Ok(EXIT_OK)
+        }
+    }
+}
+
 fn real_main(cli: Cli) -> CliResult<i32> {
     match cli.command {
         Command::Run(args) => cmd_run(args),
         Command::Doctor { json } => cmd_doctor(json),
-        Command::Providers { json } => cmd_providers(json),
+        Command::Providers { action, json } => cmd_providers(action, json),
         Command::Limits {
             provider,
             watch,
@@ -2185,6 +2906,13 @@ fn real_main(cli: Cli) -> CliResult<i32> {
         Command::Protocol { action } => cmd_protocol(action),
         Command::Completions { shell } => cmd_completions(shell),
         Command::Tui => cmd_tui(),
+        Command::Suggest { open, json } => cmd_suggest(open, json),
+        Command::Update {
+            check,
+            install,
+            json,
+        } => cmd_update(install, check, json),
+        Command::Ui { action } => cmd_ui(action),
     }
 }
 

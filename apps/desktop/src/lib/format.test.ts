@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatDuration, formatPct, formatRange, formatResetIn, formatRouterPreview, formatTokens, estimateTaskPreview, limitTone } from './format';
 import { statsToCsv, statsToJson } from './export';
-import { createInitialSnapshot } from './mockData';
+import { createDemoSnapshot } from '../test/fixtures';
 
 describe('format helpers', () => {
   it('formats the composer router one-liner in EN', () => {
@@ -69,7 +69,7 @@ describe('format helpers', () => {
   });
 
   it('exports stats as CSV with escaping and as JSON', () => {
-    const snap = createInitialSnapshot(1_700_000_000_000);
+    const snap = createDemoSnapshot(1_700_000_000_000);
     const csv = statsToCsv(snap.stats.rows);
     expect(csv.split('\n')[0]).toBe('provider,model,tier,task_type,turns,successes,success_rate,avg_cost_pct,total_cost_pct');
     expect(csv).toContain('codex,runtime-deep,medium,feature,34,31,0.9120,3.0000,102.0000');

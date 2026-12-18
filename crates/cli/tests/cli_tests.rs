@@ -1132,3 +1132,228 @@ fn cli_exit_code_contract_is_stable() {
         .assert()
         .code(0);
 }
+
+#[test]
+fn ui_snapshot_reflects_real_store_without_demo_data() {
+    let dir = TempDir::new().unwrap();
+    let proj = dir.path().join("proj");
+    fs::create_dir_all(&proj).unwrap();
+    let data = dir.path().join("data");
+
+    // Empty data dir => empty lists, not demo fixtures.
+    let out = hive()
+        .current_dir(&proj)
+        .env("HIVE_DATA_DIR", &data)
+        .args(["ui", "snapshot", "--json"])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let empty = parse_json(&out);
+    assert_eq!(empty["projects"].as_array().unwrap().len(), 0);
+    assert_eq!(empty["tasks"].as_array().unwrap().len(), 0);
+    assert_eq!(empty["threads"].as_array().unwrap().len(), 0);
+    assert_eq!(empty["decisions"].as_array().unwrap().len(), 0);
+    assert_eq!(empty["stats"]["rows"].as_array().unwrap().len(), 0);
+    assert_eq!(empty["settings"]["mode"], "balanced");
+    assert!(empty["settings"]["roles"]["coder"].is_object());
+    assert!(empty["doctor"]["paths"]["dataDir"].as_str().is_some());
+
+    // After one real run the snapshot picks up project/task/turn/decision/stats.
+    hive()
+        .current_dir(&proj)
+        .env("HIVE_DATA_DIR", &data)
+        .args([
+            "run",
+            "--provider",
+            "fake",
+            "--no-verify",
+            "--ci",
+            "Real snapshot task",
+        ])
+        .assert()
+        .code(0);
+    let out = hive()
+        .current_dir(&proj)
+        .env("HIVE_DATA_DIR", &data)
+        .args(["ui", "snapshot", "--json"])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let snap = parse_json(&out);
+    assert_eq!(snap["projects"].as_array().unwrap().len(), 1);
+    assert_eq!(snap["tasks"].as_array().unwrap().len(), 1);
+    assert_eq!(snap["tasks"][0]["title"], "Real snapshot task");
+    assert_eq!(snap["threads"].as_array().unwrap().len(), 1);
+    assert_eq!(snap["decisions"].as_array().unwrap().len(), 1);
+    assert_eq!(snap["stats"]["rows"].as_array().unwrap().len(), 1);
+    assert!(snap["stats"]["savings"]["methodology"].as_str().is_some());
+    assert!(snap["settings"]["fallback"].as_array().unwrap().len() >= 3);
+    let text = String::from_utf8_lossy(&out);
+    assert!(!text.contains("Implement CSV export endpoint"));
+    assert!(!text.contains("runtime-deep"));
+}
+
+#[test]
+fn suggest_and_update_check_contracts_without_network() {
+    let out = hive()
+        .args(["suggest", "--json"])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let suggest = parse_json(&out);
+    assert_eq!(
+        suggest["url"],
+        "https://github.com/endeprys/hiveroute/issues/new?template=feature_request.yml"
+    );
+    assert_eq!(suggest["opened"], false);
+
+    // Point at a closed local port so the check fails fast and deterministically.
+    let dir = TempDir::new().unwrap();
+    let out = hive()
+        .env("HIVE_DATA_DIR", dir.path().join("data"))
+        .env("HIVE_GITHUB_API_BASE", "http://127.0.0.1:1")
+        .args(["update", "--check", "--json"])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let check = parse_json(&out);
+    assert_eq!(check["current"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(check["updateAvailable"], false);
+    assert!(
+        check["error"].is_string(),
+        "expected transport error: {check}"
+    );
+    assert!(check["checkedAt"].is_string());
+}
+
+#[test]
+fn providers_catalog_and_cli_connect_modes() {
+    let dir = TempDir::new().unwrap();
+    let data = dir.path().join("data");
+    let dummy = dir.path().join("opencode");
+    fs::write(&dummy, b"#!/bin/sh\nexit 0\n").unwrap();
+
+    let out = hive()
+        .env("HIVE_DATA_DIR", &data)
+        .env("HIVE_OPENCODE_BIN", &dummy)
+        .args(["providers", "catalog", "--json"])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let catalog = parse_json(&out);
+    let entries = catalog.as_array().expect("catalog array");
+    let ids: Vec<&str> = entries.iter().filter_map(|e| e["id"].as_str()).collect();
+    for required in [
+        "codex",
+        "claude",
+        "opencode",
+        "antigravity",
+        "openrouter",
+        "grok-build",
+        "kiro",
+        "pi",
+        "muse",
+        "fx",
+        "acp-registry",
+        "ollama",
+        "lm-studio",
+        "llama-cpp",
+    ] {
+        assert!(
+            ids.contains(&required),
+            "catalog missing {required}: {ids:?}"
+        );
+    }
+    assert!(
+        !ids.contains(&"fake"),
+        "fake is not a connectable catalog provider"
+    );
+    let opencode = entries.iter().find(|e| e["id"] == "opencode").unwrap();
+    assert_eq!(opencode["installed"], true);
+    let modes = opencode["modes"].as_array().unwrap();
+    let cli = modes.iter().find(|m| m["id"] == "cli").unwrap();
+    let api = modes.iter().find(|m| m["id"] == "api").unwrap();
+    assert_eq!(cli["connectable"], true);
+    assert_eq!(api["credentialKey"], "provider.opencode.api_key");
+    assert_eq!(api["baseUrl"], "https://opencode.ai/inference/openai/v1");
+    let antigravity = entries.iter().find(|e| e["id"] == "antigravity").unwrap();
+    assert!(antigravity["modes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|m| m["transport"] == "antigravity-cli" && m["credentialKey"].is_null()));
+    assert_eq!(
+        antigravity["modes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["id"] == "api")
+            .unwrap()["credentialKey"],
+        "provider.antigravity.api_key"
+    );
+    assert!(
+        entries.iter().find(|e| e["id"] == "claude").unwrap()["modes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["transport"] == "anthropic-api")
+    );
+
+    // CLI-mode connect verifies the installed binary and returns login guidance.
+    let out = hive()
+        .env("HIVE_OPENCODE_BIN", &dummy)
+        .args([
+            "providers",
+            "connect",
+            "opencode",
+            "--mode",
+            "cli",
+            "--json",
+        ])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let connected = parse_json(&out);
+    assert_eq!(connected["provider"], "opencode");
+    assert_eq!(connected["mode"], "cli");
+    assert_eq!(connected["connected"], true);
+    assert_eq!(connected["loginCommand"], "opencode auth login");
+
+    // API-mode connect with empty stdin fails before touching the credential store.
+    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_hive"));
+    cmd.args([
+        "providers",
+        "connect",
+        "claude",
+        "--mode",
+        "api",
+        "--key-stdin",
+        "--json",
+    ])
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+    let mut child = cmd.spawn().unwrap();
+    drop(child.stdin.take());
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("API key is empty"));
+
+    // Unknown provider is an environment error.
+    hive()
+        .args(["providers", "connect", "nope", "--mode", "cli"])
+        .assert()
+        .code(3);
+}

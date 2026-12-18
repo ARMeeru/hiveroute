@@ -1,7 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import axe from 'axe-core';
 import App from './App.svelte';
+import { MockBridge, setBridgeForTests } from './lib/bridge';
+import { createDemoSnapshot } from './test/fixtures';
+
+beforeEach(() => {
+  setBridgeForTests(new MockBridge(createDemoSnapshot()));
+});
+
+afterEach(() => {
+  setBridgeForTests(null);
+});
 
 async function runAxe() {
   const results = await axe.run(document.body, {
@@ -48,8 +58,6 @@ describe('accessibility (axe)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Welcome to HiveRoute' })).toBeInTheDocument());
     expect(await runAxe()).toEqual([]);
     await fireEvent.click(screen.getByRole('button', { name: /^Next/ }));
-    const signedOut = screen.getByLabelText('Simulate Codex signed-out error state') as HTMLInputElement;
-    await fireEvent.click(signedOut);
     expect(await runAxe()).toEqual([]);
   });
 });

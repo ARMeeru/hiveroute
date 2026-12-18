@@ -8,6 +8,19 @@ All notable changes to HiveRoute are documented here. The format follows
 
 ### Added
 
+- **Provider catalog and connections**: `hive providers catalog [--json]` lists current provider
+  agents/APIs (Codex, Claude, OpenCode, Antigravity, OpenRouter, local endpoints, Grok Build ACP,
+  and guided setup for Kiro, Pi, Muse Code, fx and ACP Registry) with CLI/official-login and API
+  modes; `hive providers connect/disconnect` stores API keys in the OS credential store and
+  verifies CLI installs. Added native Anthropic Messages API and Antigravity (`agy` headless
+  JSON) providers, connected API-provider auto-registration, and desktop provider management.
+- **Desktop uses real data**: removed demo tasks/stats/decisions/approvals/doctor fixtures from
+  the production UI; the snapshot now comes from `hive ui snapshot --json` plus live
+  doctor/providers catalog. Test fixtures moved to test-only modules.
+- **GitHub integration**: `hive suggest [--open]` opens the feature-request form;
+  `hive update --check/--install` checks GitHub Releases, verifies SHA-256 checksums, extracts the
+  platform asset and replaces the binary. Desktop Settings exposes update check/install and
+  suggestion buttons.
 - **Russian localization for the CLI/TUI**: `hive --lang ru` (or `HIVE_LANG=ru`, or
   `[ui] language = "ru"` in `hive.toml`) translates human-facing CLI and `hive tui` text to
   Russian. Precedence is flag > environment > config; English stays the default. JSON, CSV and

@@ -75,15 +75,34 @@ reserve/critical порогов, а `hive limits --watch --interval 30` обно
 Выбор провайдера:
 
 - `--provider auto` (по умолчанию) подключает всё доступное: Codex (если установлен и выполнен
-  вход), записи `[providers.openai_compat]` из `hive.toml` (API-ключ ищется по имени ключа в
-  системном хранилище), запущенные локальные endpoint'ы (`local:ollama`, `local:lm-studio`,
-  `local:llama-cpp`), OpenCode, Claude Code и настроенные `[providers.acp]` агенты.
+  вход), записи `[providers.openai_compat]` из `hive.toml`, запущенные локальные endpoint'ы,
+  OpenCode, Claude Code, Antigravity (`agy`), Grok Build через ACP (если установлен `grok`),
+  настроенные `[providers.acp]` агенты и API-провайдеров, подключённых через
+  `hive providers connect` (ключи в системном хранилище).
 - `--provider fake` — детерминированный офлайн-провайдер для тестов и демо.
-- `--provider codex`, `opencode`, `claude-code`, `local`, `openai-compat:<name>`,
-  `local:<name>`, `acp:<name>` фиксируют одного провайдера.
+- `--provider codex`, `opencode`, `claude-code`, `antigravity`, `anthropic`, `opencode-api`,
+  `gemini-api`, `openai-api`, `openrouter`, `local`, `openai-compat:<name>`, `local:<name>`,
+  `acp:<name>` фиксируют одного провайдера.
+
+### Провайдеры, идеи и обновления с GitHub
+
+- `hive providers catalog [--json]` показывает актуальный список агентов и API с режимами
+  «CLI/подписка» и «API»: Codex, Claude, OpenCode, Antigravity, OpenRouter, локальные endpoint'ы,
+  Grok Build (ACP), а также пошаговые записи для Kiro, Pi, Muse Code, fx и ACP Registry (GitHub
+  Copilot, Devin, Cline, Amp, Factory Droid и др.). Полный список и источники —
+  [docs/PROVIDERS.md](docs/PROVIDERS.md).
+- `hive providers connect <id> --mode cli` проверяет установленный CLI и показывает команду
+  официального входа; `--mode api --key-stdin` сохраняет API-ключ в системном хранилище (не в
+  argv и не в конфиге). `hive providers disconnect` удаляет ключ.
+- `hive suggest [--open] [--json]` печатает или открывает форму идей на GitHub.
+- `hive update --check [--json]` проверяет GitHub Releases; `hive update --install [--json]`
+  скачивает архив для платформы, сверяет `SHA256SUMS.txt` и заменяет бинарник.
+- Десктоп использует реальное ядро (`hive ui snapshot --json`, doctor и каталог провайдеров) без
+  демо-данных; подключение провайдеров и проверка обновлений доступны в Настройках.
 
 У Claude Code нет команды списка моделей, поэтому для автоматического каталога задайте
-`HIVE_CLAUDE_MODELS` (id через запятую). Для ACP-агентов аналогично `HIVE_ACP_MODELS`.
+`HIVE_CLAUDE_MODELS` (id через запятую). Antigravity берёт модели из `agy models` (или
+`HIVE_ANTIGRAVITY_MODELS`); для ACP-агентов аналогично `HIVE_ACP_MODELS`.
 
 ### Десктоп (Tauri 2 + Svelte 5)
 

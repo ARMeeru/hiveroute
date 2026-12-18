@@ -24,17 +24,19 @@ DB rows and artifacts for a project.
 | Destination | When | Data sent |
 |---|---|---|
 | `codex app-server` child process (local stdio) → OpenAI Codex backend | User runs a Codex-backed task | Task prompt, selected context, attachments (vision models only), tool results as handled by official Codex |
-| OpenCode / Claude Code child processes | User selects those providers | Task prompt/context through the installed agent CLI and its own configured provider |
-| Configured ACP agent command (local stdio) | User selects an ACP provider | Prompt/context via ACP |
+| OpenCode / Claude Code / Antigravity (`agy`) child processes | User selects those providers | Task prompt/context through the installed agent CLI and its own configured provider |
+| Configured ACP agent command (local stdio) | User selects an ACP provider (e.g. Grok Build `grok agent stdio`) | Prompt/context via ACP |
 | Local OpenAI-compatible endpoint (default `127.0.0.1:11434` Ollama, `127.0.0.1:1234` LM Studio, `127.0.0.1:8080` llama.cpp) | Local provider selected/discovered | Prompts/attachments; never leaves the machine unless user points base URL elsewhere |
-| User-configured OpenAI-compatible API base URL (e.g. OpenRouter, DeepSeek) | Only if user configures it and allows paid API use (fallback by default) | Prompts/attachments per OpenAI API |
+| User-configured or connected API base URL (OpenAI, Anthropic, OpenCode Inference, Gemini, OpenRouter, DeepSeek, …) | Connected in Settings / `hive providers connect`; auto-routed only with `allow_paid_api`, or explicitly pinned | Prompts/attachments per the provider's API; API keys stay in the OS credential store |
 | `@url` mention | User explicitly adds a URL to the composer | A GET request to that URL; page text wrapped as untrusted and scanned |
+| GitHub API (`api.github.com`, `github.com/endeprys/hiveroute`) | User or UI runs `hive update --check/--install` or `hive suggest` | Version/platform metadata, release asset + `SHA256SUMS.txt` download; feature requests are opened in the user's browser (no HiveRoute telemetry) |
 | GitHub via `gh` (optional) | User invokes PR/issue features | Only through the user's authenticated `gh` CLI |
-| Tauri updater endpoint (optional) | Update check requested or scheduled per user setting | Version/platform; signed update metadata |
 
 No analytics, crash reporting, remote logging or implicit model-list calls to unconfigured
 hosts. Provider `model/list` is called only for the configured/selected provider. `hive doctor`
-performs only local checks unless the user passes an explicit online flag.
+performs only local checks unless the user passes an explicit online flag. `hive update`
+downloads only over HTTPS and verifies the SHA-256 checksum from the release's
+`SHA256SUMS.txt`; code-signature verification is not yet implemented (tracked in PROGRESS).
 
 ## Secrets
 
@@ -51,5 +53,6 @@ performs only local checks unless the user passes an explicit online flag.
 `privacy_outgoing_connection_allowlist` asserts that the HTTP client wrapper only permits
 base URLs from configured providers or an explicit `@url` fetch. Source lint/CI checks for
 telemetry SDKs. `docs/PRIVACY.md` is referenced by a test that verifies every network-capable
-provider declares its destination in configuration. Updates never download without signature
-verification.
+provider declares its destination in configuration. Updates download only over HTTPS and verify
+the SHA-256 checksum from the release's `SHA256SUMS.txt`; cryptographic code-signature
+verification is not yet implemented.

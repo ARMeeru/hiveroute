@@ -1,5 +1,6 @@
 ﻿import { afterEach, describe, expect, it } from 'vitest';
 import { MockBridge } from './bridge';
+import { createDemoSnapshot } from '../test/fixtures';
 import type { RunOptionsUi } from './types';
 
 function opts(over: Partial<RunOptionsUi> = {}): RunOptionsUi {
@@ -17,6 +18,22 @@ function runUntilIdle(bridge: MockBridge, max = 80) {
 describe('MockBridge', () => {
   let bridge: MockBridge;
   afterEach(() => bridge?.dispose());
+
+  it('starts from a clean production snapshot with no demo data', () => {
+    bridge = new MockBridge();
+    const snap = bridge.getSnapshot();
+    expect(snap.projects).toEqual([]);
+    expect(snap.tasks).toEqual([]);
+    expect(snap.threads).toEqual([]);
+    expect(snap.approvals).toEqual([]);
+    expect(snap.decisions).toEqual([]);
+    expect(snap.providers).toEqual([]);
+    expect(snap.update).toBeNull();
+    expect(snap.stats.rows).toEqual([]);
+    expect(snap.doctor.checks).toEqual([]);
+    expect(snap.settings.roles.coder.provider).toBe('auto');
+    expect(snap.settings.mcpServers).toEqual([]);
+  });
 
   it('previews generic, bugfix and security plans with ranges and warnings', async () => {
     bridge = new MockBridge();
@@ -91,7 +108,7 @@ describe('MockBridge', () => {
   });
 
   it('handles approvals: allow resumes, deny fails, session marks granted', async () => {
-    bridge = new MockBridge();
+    bridge = new MockBridge(createDemoSnapshot());
     expect(bridge.getSnapshot().approvals.filter((a) => a.status === 'pending').length).toBe(2);
     await bridge.decideApproval('apr_2', 'allow');
     let snap = bridge.getSnapshot();
@@ -108,6 +125,8 @@ describe('MockBridge', () => {
     expect(snap.decisions.find((d) => d.taskId === 'tsk_audit')!.outcome).toBe('failed');
 
     await bridge.resetDemo();
+    bridge.dispose();
+    bridge = new MockBridge(createDemoSnapshot());
     await bridge.decideApproval('apr_1', 'session');
     expect(bridge.getSnapshot().approvals.find((a) => a.id === 'apr_1')!.status).toBe('session');
     expect(bridge.getSnapshot().notifications[0].message).toContain('Allowed for session');
@@ -119,7 +138,7 @@ describe('MockBridge', () => {
   });
 
   it('supports pause, resume, stop, retry on another model, switch model, rollback and stop swarm', async () => {
-    bridge = new MockBridge();
+    bridge = new MockBridge(createDemoSnapshot());
     await bridge.pauseTask('tsk_impl');
     expect(bridge.getSnapshot().tasks.find((t) => t.id === 'tsk_impl')!.status).toBe('paused');
     await bridge.resumeTask('tsk_impl');
@@ -148,8 +167,8 @@ describe('MockBridge', () => {
     bridge.dispose();
   });
 
-  it('marks decisions wrong, confirms memory, updates settings, runs doctor, resets demo', async () => {
-    bridge = new MockBridge();
+  it('marks decisions wrong, confirms memory, updates settings, runs doctor, resets to empty', async () => {
+    bridge = new MockBridge(createDemoSnapshot());
     expect(bridge.getSnapshot().decisions[2].wrong).toBe(true);
     await bridge.markDecisionWrong('dec_1', true);
     expect(bridge.getSnapshot().decisions.find((d) => d.id === 'dec_1')!.wrong).toBe(true);
@@ -177,13 +196,33 @@ describe('MockBridge', () => {
     expect(s.commandPolicy.deny.length).toBeGreaterThan(0);
 
     await bridge.runDoctor();
-    expect(bridge.getSnapshot().doctor.status).toBe('ok');
+    expect(bridge.getSnapshot().doctor.status).toBe('degraded');
     expect(bridge.getSnapshot().notifications[0].message).toContain('Doctor checks completed');
 
     const before = bridge.getSnapshot().tasks.length;
     await bridge.resetDemo();
-    expect(bridge.getSnapshot().tasks.length).toBe(before);
-    expect(bridge.getSnapshot().decisions.find((d) => d.id === 'dec_1')!.wrong).toBe(false);
+    expect(before).toBeGreaterThan(0);
+    expect(bridge.getSnapshot().tasks.length).toBe(0);
+    expect(bridge.getSnapshot().decisions.length).toBe(0);
+    bridge.dispose();
+  });
+
+  it('connects and disconnects provider modes and records update/suggestion limits', async () => {
+    bridge = new MockBridge(createDemoSnapshot());
+    const api = () => bridge.getSnapshot().providers.find((p) => p.id === 'openai-api')!.modes[0];
+    expect(api().connected).toBe(false);
+    await bridge.connectProvider('openai-api', 'api', 'sk-test');
+    expect(api().connected).toBe(true);
+    expect(api().authenticated).toBe(true);
+    await bridge.disconnectProvider('openai-api', 'api');
+    expect(api().connected).toBe(false);
+
+    await bridge.checkUpdate();
+    expect(bridge.getSnapshot().update?.error).toContain('desktop app');
+    await bridge.installUpdate();
+    expect(bridge.getSnapshot().update?.error).toContain('desktop app');
+    await bridge.openSuggestion();
+    expect(bridge.getSnapshot().notifications[0].message).toContain('desktop app');
     bridge.dispose();
   });
 });

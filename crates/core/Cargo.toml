@@ -1,0 +1,45 @@
+﻿[package]
+name = "hive-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+hive-protocol = { path = "../protocol" }
+hive-router = { path = "../router" }
+hive-classifier = { path = "../classifier" }
+hive-providers = { path = "../providers" }
+hive-security = { path = "../security" }
+hive-repo-index = { path = "../repo-index" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+rusqlite.workspace = true
+sha2.workspace = true
+hex.workspace = true
+regex.workspace = true
+rand.workspace = true
+toml.workspace = true
+ureq.workspace = true
+tungstenite.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["apple-native"] }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
+
+[dev-dependencies]
+proptest.workspace = true
+pretty_assertions = "1"
+tempfile.workspace = true
+

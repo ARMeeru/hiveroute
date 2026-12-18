@@ -65,6 +65,11 @@ impl AuditChain {
         }
     }
 
+    /// Rebuild a chain from previously persisted entries (append-only DB log).
+    pub fn from_entries(entries: Vec<AuditEntry>) -> Self {
+        Self { entries }
+    }
+
     /// Append an entry using the current UTC time.
     pub fn append(
         &mut self,

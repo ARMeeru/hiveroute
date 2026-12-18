@@ -89,6 +89,10 @@ done, what was actually measured, and what is deliberately / honestly not done.
   deterministic against fake servers/scripts.
 - `cargo-fuzz` targets and `cargo-mutants` were not run; guarded parser unit tests and property
   tests exist (`router` proptest, scheduler properties). Record as gap.
+- Supply chain: `cargo-deny` ignores the `chrono` unmaintained advisory (`RUSTSEC-2026-0543`)
+  because `chrono` is used only for UTC timestamps/formatting; replacing it is a v0.2 item.
+  SQLite was upgraded to `rusqlite 0.44` / `libsqlite3-sys 0.41` to clear
+  `RUSTSEC-2026-0459`.
 - TUI is a functional dashboard (agents/limits/approvals/stats tabs) but not a full editing UI;
   no TUI snapshot golden beyond the CLI snapshot.
 - Desktop static frontend uses `MockBridge` when not inside Tauri; the native `TauriBridge`

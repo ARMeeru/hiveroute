@@ -4,7 +4,9 @@ all-features = true
 
 [advisories]
 yanked = "deny"
-ignore = []
+# chrono 0.4 is flagged unmaintained by RUSTSEC-2026-0543. It is used only for UTC
+# timestamps/formatting in a local-first CLI. Replacing it is tracked for v0.2.
+ignore = ["RUSTSEC-2026-0543"]
 
 [licenses]
 version = 2

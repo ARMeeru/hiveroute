@@ -15,38 +15,42 @@ fn fake_codex_bin() -> PathBuf {
     if let Some(p) = std::env::var_os("FAKE_CODEX_BIN") {
         return PathBuf::from(p);
     }
-    let exe = std::env::current_exe().expect("current exe");
-    let debug_dir = exe
-        .parent()
-        .and_then(|p| p.parent())
-        .expect("debug dir")
-        .to_path_buf();
     let name = if cfg!(windows) {
         "fake-codex-server.exe"
     } else {
         "fake-codex-server"
     };
-    let candidate = debug_dir.join(name);
-    if candidate.is_file() {
-        return candidate;
-    }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let root = manifest
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root");
+    let mut candidates = vec![root.join("target").join("debug").join(name)];
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(debug_dir) = exe.parent().and_then(|p| p.parent()) {
+            candidates.push(debug_dir.join(name));
+        }
+    }
+    if let Some(found) = candidates.iter().find(|c| c.is_file()) {
+        return found.clone();
+    }
     let status = StdCommand::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .args(["build", "-p", "fake-codex-server"])
         .current_dir(root)
         .status()
         .expect("build fake server");
     assert!(status.success());
-    assert!(
-        candidate.is_file(),
-        "fake server binary missing at {}",
-        candidate.display()
+    if let Some(found) = candidates.iter().find(|c| c.is_file()) {
+        return found.clone();
+    }
+    panic!(
+        "fake server binary missing; looked in: {}",
+        candidates
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
     );
-    candidate
 }
 
 fn workspace_root() -> PathBuf {

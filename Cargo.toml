@@ -2,6 +2,14 @@
 resolver = "2"
 members = [
   "crates/protocol",
+  "crates/router",
+  "crates/classifier",
+  "crates/providers",
+  "crates/security",
+  "crates/repo-index",
+  "crates/core",
+  "crates/cli",
+  "tools/fake-codex-server",
 ]
 
 [workspace.package]
@@ -26,6 +34,19 @@ regex = "1"
 rand = { version = "0.8", features = ["std_rng", "small_rng"] }
 proptest = "1"
 tempfile = "3"
+toml = "0.8"
+rusqlite = { version = "0.32", features = ["bundled"] }
+ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
+clap = { version = "4", features = ["derive", "env"] }
+clap_complete = "4"
+ratatui = "0.29"
+crossterm = "0.28"
+tungstenite = "0.24"
+pretty_assertions = "1"
+predicates = "3"
+assert_cmd = "2"
+insta = { version = "1", features = ["json"] }
+walkdir = "2"
 
 [profile.release]
 lto = "thin"

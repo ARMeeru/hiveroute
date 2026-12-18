@@ -6,6 +6,11 @@ All notable changes to HiveRoute are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
+Patch release with the interactive workspace, provider/model-pool management, desktop polish and
+GitHub update integration added since v0.1.0.
+
 ### Added
 
 - **Interactive workspace for `hive`**: running `hive` with no subcommand opens a full-screen
@@ -69,6 +74,9 @@ All notable changes to HiveRoute are documented here. The format follows
 - **Windows Tauri dev Vite EBUSY**: `apps/desktop/vite.config.ts` ignores `**/src-tauri/**` in the
   Vite watcher, so `pnpm tauri dev` no longer fails on locked `build_script_build.exe` files while
   the Rust shell rebuilds.
+- **Desktop web release artifact version**: the release workflow now reads the version from
+  `apps/desktop/package.json`, so the bundle is published as `hive-desktop-web-0.1.1.tar.gz`
+  instead of a hardcoded `0.1.0` name.
 
 ## [0.1.0] - 2026-12-18
 

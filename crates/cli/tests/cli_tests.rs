@@ -107,7 +107,10 @@ fn version_help_and_usage_exit_codes() {
         .arg("--version")
         .assert()
         .success()
-        .stdout(predicate::str::contains("hive 0.1.0"));
+        .stdout(predicate::str::contains(format!(
+            "hive {}",
+            env!("CARGO_PKG_VERSION")
+        )));
     let out = hive().arg("--help").assert().success();
     let text = String::from_utf8_lossy(&out.get_output().stdout).to_string();
     for cmd in [

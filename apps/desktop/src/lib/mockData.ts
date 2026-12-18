@@ -49,7 +49,7 @@ export function defaultDoctor(): DoctorUi {
   return {
     status: 'ok',
     checks: [],
-    versions: { hive: '0.1.0', protocol: '', codex: '', git: '', node: '' },
+    versions: { hive: '0.1.1', protocol: '', codex: '', git: '', node: '' },
     paths: { dataDir: '', dbPath: '', configPath: '', snapshots: '' },
     metrics: { routingLatencyMs: 0, queueDepth: 0, eventLagMs: 0, coreRssMb: 0, uiRssMb: 0 },
     auditOk: false,

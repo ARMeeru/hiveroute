@@ -1,10 +1,10 @@
 # HiveRoute progress
 
-> Last updated: 2026-12-18 · Branch: `main` · Version: **v0.1.0**
+> Last updated: 2026-12-18 · Branch: `main` · Version: **v0.1.1**
 
 ## Status
 
-HiveRoute v0.1.0 is implemented across the Rust workspace, CLI/TUI and desktop UI, with
+HiveRoute v0.1.1 is implemented across the Rust workspace, CLI/TUI and desktop UI, with
 cross-platform CI, release packaging workflows and documentation. This file records what is
 done, what was actually measured, and what is deliberately / honestly not done.
 
@@ -37,10 +37,10 @@ done, what was actually measured, and what is deliberately / honestly not done.
 | 4 SQLite, history, stats, escalation, verification, rollback | done | Migrations 0001–0003; store/replay/stats/verify/snapshot/rollback; queue. |
 | 5 Swarm: DAG, worktrees, claims, merge queue, fallback, queue | done | `crates/core/src/swarm/*`, recipes, persistent resumable engine, tests incl. merge rollback/conflicts. |
 | 6 Security policies, secrets, audit, injection defense | done | `crates/security` (75 tests), audit chain, secret masking, trust wrapper, approval risk. |
-| 7 CLI/TUI + snapshots | done (except daemon CLI) | `crates/cli` commands, JSON/CI modes, exit codes, insta snapshot, styled panels/spinners/limit bars, `limits --watch`, human output EN/RU (`--lang ru`, `HIVE_LANG=ru`, `[ui] language`). Bare `hive` opens the interactive OpenCode-style workspace (`workspace.rs`: streaming chat, composer/editor, slash-command palette, runtime model picker that omits models disabled in provider model preferences, provider manager with CLI/API modes, session resume with history context, approvals/cancel, sidebar, updates/suggestions/init); non-TTY bare `hive` prints help. `hive tui` remains the legacy swarm dashboard (ratatui). Loopback WebSocket server is library-level and tested; **no `hive daemon` subcommand** ships in v0.1.0. |
+| 7 CLI/TUI + snapshots | done (except daemon CLI) | `crates/cli` commands, JSON/CI modes, exit codes, insta snapshot, styled panels/spinners/limit bars, `limits --watch`, human output EN/RU (`--lang ru`, `HIVE_LANG=ru`, `[ui] language`). Bare `hive` opens the interactive OpenCode-style workspace (`workspace.rs`: streaming chat, composer/editor, slash-command palette, runtime model picker that omits models disabled in provider model preferences, provider manager with CLI/API modes, session resume with history context, approvals/cancel, sidebar, updates/suggestions/init); non-TTY bare `hive` prints help. `hive tui` remains the legacy swarm dashboard (ratatui). Loopback WebSocket server is library-level and tested; **no `hive daemon` subcommand** ships in v0.1.1. |
 | 8 Desktop UI (Tauri + Svelte) | done (shell checked) | Full Svelte UI fed from the real CLI snapshot (`hive ui snapshot --json` + doctor/providers catalog) through `TauriBridge`, empty production defaults (demo data only in `src/test/fixtures.ts`), dedicated **Providers** top-level view + Settings panel (CLI/API modes, copyable login/install commands, masked API-key connect/disconnect, browser-preview hint), per-provider **model pool** management (list, filter, per-model enable/disable, enable/disable all, inline errors/retry), GitHub update/suggestion controls in the same view, light theme by default with a larger type scale; Tauri 2 shell resolves workspace `target/debug|release/hive` before PATH and surfaces catalog errors; `cargo check`/`cargo fmt` pass. Installer/signing gap. |
 | 9 Other providers, discovery, onboarding, local models, MCP/hooks | done with gaps (see below) | Codex, OpenCode CLI, Claude Code CLI, Antigravity CLI (`agy`), Anthropic Messages API, OpenAI-compatible/local HTTP, ACP, plus catalog/connect for API modes (OpenCode Inference, Gemini API, OpenAI, OpenRouter) and guided entries for Grok Build ACP, Kiro, Pi, Muse Code, fx and ACP Registry (`docs/PROVIDERS.md`); discovery; MCP registry; hooks; repo-index. Gaps listed below. |
-| 10 Packaging, CI, docs, release | done | CI/release workflows, deny/gitleaks configs, Dependabot, READMEs, CHANGELOG, PROGRESS; GitHub feature suggestions (`hive suggest`) and release update checker/self-updater (`hive update --check/--install`); tag/release cut at v0.1.0 and follow-up changes on `main`. |
+| 10 Packaging, CI, docs, release | done | CI/release workflows, deny/gitleaks configs, Dependabot, READMEs, CHANGELOG, PROGRESS; GitHub feature suggestions (`hive suggest`) and release update checker/self-updater (`hive update --check/--install`); tag/release cut at v0.1.0, follow-up changes on `main`, and the v0.1.1 release. |
 
 ## Interactive workspace (`hive`)
 
@@ -168,7 +168,7 @@ done, what was actually measured, and what is deliberately / honestly not done.
 
 - `hive daemon`: loopback WebSocket server supports auth, Origin allowlist, version negotiation
   and basic control messages (ping/cancel/approval ack); task submission/plan requests are
-  intentionally answered by the CLI/desktop bridge in v0.1.0. No long-running daemon command.
+  intentionally answered by the CLI/desktop bridge in v0.1.1. No long-running daemon command.
 - Live provider tests (`live` tag, real Codex calls) were not added to CI; tests are
   deterministic against fake servers/scripts.
 - `cargo-fuzz` targets and `cargo-mutants` were not run; guarded parser unit tests and property
@@ -183,7 +183,7 @@ done, what was actually measured, and what is deliberately / honestly not done.
 - Desktop static frontend uses `MockBridge` when not inside Tauri; the native `TauriBridge`
   wires the real snapshot, doctor, provider catalog connect/disconnect, update check/install and
   GitHub suggestion actions. Swarm controls, settings persistence and approval interactions
-  remain browser-preview-only in v0.1.0; the Rust `hive_cli` bridge is generic, so wiring the
+  remain browser-preview-only in v0.1.1; the Rust `hive_cli` bridge is generic, so wiring the
   remaining actions is incremental work.
 - GitHub Actions CI (`ci.yml`) passed on Windows, macOS and Linux (fmt, clippy, tests,
   frontend test/check/build, Tauri check, cargo-deny, gitleaks, SBOM). Branch protection on

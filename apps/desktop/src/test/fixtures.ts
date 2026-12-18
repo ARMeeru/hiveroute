@@ -90,7 +90,7 @@ export function demoDoctor(): DoctorUi {
       { name: 'codex_auth', status: 'ok', detail: 'logged in (chatgpt, plan=plus)' },
       { name: 'mcp', status: 'ok', detail: '1 enabled server healthy' },
     ],
-    versions: { hive: '0.1.0', protocol: '1', codex: '0.174.0', git: '2.54.0', node: '24.16.0' },
+    versions: { hive: '0.1.1', protocol: '1', codex: '0.174.0', git: '2.54.0', node: '24.16.0' },
     paths: {
       dataDir: 'C:\\Users\\you\\AppData\\Local\\HiveRoute',
       dbPath: 'C:\\Users\\you\\AppData\\Local\\HiveRoute\\hiveroute.db',

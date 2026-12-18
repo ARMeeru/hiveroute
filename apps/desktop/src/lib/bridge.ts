@@ -756,7 +756,7 @@ export class MockBridge implements HiveBridge {
   }
 
   async checkUpdate(): Promise<void> {
-    const current = this.snapshot.doctor.versions.hive || '0.1.0';
+    const current = this.snapshot.doctor.versions.hive || '0.1.1';
     this.snapshot.update = {
       current,
       latest: null,

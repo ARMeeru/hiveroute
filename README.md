@@ -5,7 +5,7 @@ into a dependency graph, runs agents in parallel in isolated git worktrees, and 
 task to the cheapest model/effort that meets its needs — using subscription limits
 intelligently instead of burning them blindly.
 
-> Status: **v0.1.0**. See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the honest, current list of
+> Status: **v0.1.1**. See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the honest, current list of
 > what works, what was measured, and which gaps remain. Russian overview:
 > [`README.ru.md`](README.ru.md).
 
@@ -160,7 +160,7 @@ pnpm test                 # 55 Vitest + axe tests
 pnpm run check            # svelte-check
 pnpm build                # static frontend bundle
 pnpm tauri dev            # native shell (requires Tauri prerequisites)
-pnpm tauri build          # desktop installers (not run in CI for v0.1.0)
+pnpm tauri build          # desktop installers (not run in CI for v0.1.1)
 ```
 
 Provider management lives in the desktop **Providers** tab (also available under Settings → Providers
@@ -187,7 +187,7 @@ More screenshots (dark/light, en/ru, 390px narrow, onboarding error, empty board
 diagnostics, settings) are in [`docs/ux/screenshots/`](docs/ux/screenshots/) and clickable UX
 mockups live in [`docs/ux/index.html`](docs/ux/index.html).
 
-## What is in v0.1.0
+## What is in v0.1.1
 
 | Area | Highlights |
 |---|---|
@@ -221,7 +221,7 @@ live Codex/Tauri installer tests, fuzz/mutation runs).
 - [Changelog](CHANGELOG.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## Scope of v0.1.0
+## Scope of v0.1.1
 
 Explicit **non-goals**: an IDE-grade editor, cloud sync, multi-user mode, bypassing provider
 limits or terms, telemetry. HiveRoute never reads or copies your Codex credentials; it invokes

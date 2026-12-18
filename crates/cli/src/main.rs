@@ -8,8 +8,9 @@ mod tui;
 mod ui;
 mod ui_snapshot;
 mod update;
+mod workspace;
 
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 use clap_complete::{generate, Shell as CompletionShell};
 use hive_classifier::{evaluate, load_eval_set, RuleClassifier};
 use hive_core::attachments::{attach_image_file, AttachOptions};
@@ -96,13 +97,19 @@ impl From<hive_classifier::ClassifierError> for CliError {
 type CliResult<T> = Result<T, CliError>;
 
 #[derive(Parser, Debug)]
-#[command(name = "hive", version, about = "HiveRoute — local-first swarm orchestrator with explainable model routing", long_about = None)]
+#[command(
+    name = "hive",
+    version,
+    about = "HiveRoute - local-first swarm orchestrator with explainable model routing",
+    long_about = None,
+    after_help = "Run `hive` with no arguments to open the interactive workspace (chat, models, providers, sessions) directly in your terminal."
+)]
 struct Cli {
     /// Human output language: en or ru (defaults to [ui] language from hive.toml)
     #[arg(long, global = true, env = "HIVE_LANG", value_name = "LANG")]
     lang: Option<String>,
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -274,7 +281,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Interactive TUI dashboard
+    /// Legacy swarm dashboard TUI (run `hive` with no command for the interactive workspace)
     Tui,
     /// Desktop UI support endpoints (machine-readable snapshots)
     #[command(hide = true)]
@@ -2882,8 +2889,31 @@ fn cmd_ui(action: UiAction) -> CliResult<i32> {
     }
 }
 
-fn real_main(cli: Cli) -> CliResult<i32> {
-    match cli.command {
+fn cmd_workspace() -> CliResult<i32> {
+    use std::io::IsTerminal;
+    // Without an interactive terminal (pipes, CI, tests) print help instead of hanging on raw
+    // keyboard input.
+    if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+        let mut cmd = Cli::command();
+        let _ = cmd.print_help();
+        println!();
+        return Ok(EXIT_OK);
+    }
+    let cwd = current_dir()?;
+    let config = load_config_for(Some(&cwd))?;
+    let store = Store::open(config.db_path())?;
+    if let Err(e) = workspace::run_workspace(&store, &config, &cwd) {
+        return Err(CliError::failed(if i18n::is_ru() {
+            format!("Интерактивный режим недоступен: {e}")
+        } else {
+            format!("Interactive workspace unavailable: {e}")
+        }));
+    }
+    Ok(EXIT_OK)
+}
+
+fn real_main(command: Command) -> CliResult<i32> {
+    match command {
         Command::Run(args) => cmd_run(args),
         Command::Doctor { json } => cmd_doctor(json),
         Command::Providers { action, json } => cmd_providers(action, json),
@@ -2919,7 +2949,11 @@ fn real_main(cli: Cli) -> CliResult<i32> {
 fn main() {
     let cli = Cli::parse();
     i18n::set_cli_lang(cli.lang.as_deref());
-    match real_main(cli) {
+    let result = match cli.command {
+        Some(command) => real_main(command),
+        None => cmd_workspace(),
+    };
+    match result {
         Ok(code) => std::process::exit(code),
         Err(e) => {
             eprintln!("{} {}", i18n::t("error:", "ошибка:"), e.message);

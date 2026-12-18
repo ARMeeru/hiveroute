@@ -53,6 +53,9 @@ pub struct RunOptions {
     pub context_tokens: u64,
     pub attachments: Vec<AttachmentInput>,
     pub thread_id: Option<String>,
+    /// Optional conversation history prepended to the provider prompt only. The task goal,
+    /// routing classification, audit trail and persisted turn prompt stay limited to `goal`.
+    pub prompt_context: Option<String>,
     pub escalation_level: u8,
     pub verify: bool,
     pub cache_boundary: bool,
@@ -78,6 +81,7 @@ impl RunOptions {
             context_tokens: 0,
             attachments: Vec::new(),
             thread_id: None,
+            prompt_context: None,
             escalation_level: 0,
             verify: true,
             cache_boundary: true,
@@ -104,6 +108,33 @@ pub struct ApprovalPrompt {
 
 pub trait ApprovalHandler {
     fn decide(&mut self, prompt: &ApprovalPrompt) -> ProviderApprovalDecision;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunEvent {
+    Started {
+        task_id: String,
+        thread_id: String,
+    },
+    Routed {
+        provider: String,
+        model: String,
+        effort: String,
+        tier: String,
+        reason: String,
+    },
+    TextDelta(String),
+    Warning(String),
+}
+
+pub trait RunObserver: Send + Sync {
+    fn on_event(&self, event: RunEvent);
+}
+
+pub struct NoopObserver;
+
+impl RunObserver for NoopObserver {
+    fn on_event(&self, _event: RunEvent) {}
 }
 
 /// Safe default for non-interactive/CI runs.
@@ -412,6 +443,7 @@ fn execute_provider_turn(
     policy: &CommandPolicy,
     session_grants: &mut ApprovalSession,
     cancel: Option<&Arc<AtomicBool>>,
+    observer: &dyn RunObserver,
 ) -> Result<ExecResult, CoreError> {
     if cancel.is_some_and(|c| c.load(Ordering::SeqCst)) {
         return Ok(ExecResult {
@@ -600,7 +632,10 @@ fn execute_provider_turn(
                     )?;
                     match ev {
                         ProviderEvent::TurnStarted { .. } => {}
-                        ProviderEvent::TextDelta { text, .. } => response.push_str(&text),
+                        ProviderEvent::TextDelta { text, .. } => {
+                            observer.on_event(RunEvent::TextDelta(text.clone()));
+                            response.push_str(&text);
+                        }
                         ProviderEvent::LimitsUpdated(usage) => {
                             store.record_usage_sample(
                                 &decision.provider,
@@ -610,7 +645,7 @@ fn execute_provider_turn(
                             )?;
                         }
                         ProviderEvent::Warning(w) => {
-                            let _ = w;
+                            observer.on_event(RunEvent::Warning(w));
                         }
                         ProviderEvent::ApprovalRequested(req) => {
                             let (action, risk, reason, rule) =
@@ -835,6 +870,7 @@ fn execute_with_fallback(
     initial_decision: RouterDecision,
     initial_input: RouterInput,
     prompt_text: &str,
+    prompt_context: Option<&str>,
     attachments: &[AttachmentInput],
     handler: &mut dyn ApprovalHandler,
     policy: &CommandPolicy,
@@ -842,6 +878,7 @@ fn execute_with_fallback(
     baseline: &[VerifyResult],
     verifiers: &[crate::verify::CommandVerifier],
     cancel: Option<&Arc<AtomicBool>>,
+    observer: &dyn RunObserver,
 ) -> Result<FallbackExecution, CoreError> {
     let chain = &config.router.fallback_steps;
     let mut decision = initial_decision;
@@ -877,7 +914,20 @@ fn execute_with_fallback(
             Some("running"),
         )?;
         store.update_task_status(&task.id, "running")?;
+        observer.on_event(RunEvent::Routed {
+            provider: decision.provider.clone(),
+            model: decision.model.clone(),
+            effort: decision.effort.to_string(),
+            tier: decision.tier.to_string(),
+            reason: decision.reason.clone(),
+        });
         let started = Instant::now();
+        let provider_prompt = match prompt_context {
+            Some(context) if !context.trim().is_empty() => {
+                format!("{context}\n\n{current_prompt}")
+            }
+            _ => current_prompt.clone(),
+        };
         let exec = execute_provider_turn(
             store,
             config,
@@ -887,12 +937,13 @@ fn execute_with_fallback(
             task,
             &turn,
             &decision,
-            &current_prompt,
+            &provider_prompt,
             attachments,
             handler,
             policy,
             session_grants,
             cancel,
+            observer,
         )?;
         let duration_ms = started.elapsed().as_millis() as i64;
 
@@ -1263,6 +1314,20 @@ pub fn run_task(
     opts: &RunOptions,
     handler: &mut dyn ApprovalHandler,
 ) -> Result<RunReport, CoreError> {
+    run_task_with_observer(store, config, registry, opts, handler, &NoopObserver)
+}
+
+/// Run a task end-to-end while streaming lifecycle, routing and provider output events to
+/// `observer`. Returns a report even for handled failures (provider exhausted, verification
+/// failure) and `Err` only for configuration/persistence/setup errors.
+pub fn run_task_with_observer(
+    store: &Store,
+    config: &AppConfig,
+    registry: &ProviderRegistry,
+    opts: &RunOptions,
+    handler: &mut dyn ApprovalHandler,
+    observer: &dyn RunObserver,
+) -> Result<RunReport, CoreError> {
     // Block outbound prompts containing secrets before creating any task/turn state.
     if config.security.block_on_secret {
         let (_, findings) = mask_text(&opts.goal);
@@ -1363,6 +1428,10 @@ pub fn run_task(
         "allow",
         &mask_text(&opts.goal).0,
     )?;
+    observer.on_event(RunEvent::Started {
+        task_id: task.id.clone(),
+        thread_id: thread.id.clone(),
+    });
     if !config.hooks.pre_task.is_empty() {
         let _ =
             crate::hooks::run_hooks(store, config, &root, "pre_task", Some(&task.id), &opts.goal);
@@ -1549,6 +1618,7 @@ pub fn run_task(
             decision.clone(),
             router_input.clone(),
             &prompt_text,
+            opts.prompt_context.as_deref(),
             &opts.attachments,
             handler,
             &policy,
@@ -1556,6 +1626,7 @@ pub fn run_task(
             &baseline,
             &verifiers,
             opts.cancel.as_ref(),
+            observer,
         )?;
         let FallbackExecution {
             attempts,

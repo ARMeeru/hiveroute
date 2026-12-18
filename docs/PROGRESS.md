@@ -12,7 +12,7 @@ done, what was actually measured, and what is deliberately / honestly not done.
 
 | Check | Result |
 |---|---|
-| `cargo test --workspace` | **pass** — **323** tests passed, 0 failed (includes fake Codex App Server contract tests, fake OpenAI-compatible HTTP server tests, Anthropic Messages API mock tests, fake Antigravity/OpenCode/Claude/ACP scripts, swarm chaos/property tests, security, repo-index, provider catalog/connect and CLI localization suites) |
+| `cargo test --workspace` | **pass** — **340** tests passed, 0 failed (37 test binaries; includes fake Codex App Server contract tests, fake OpenAI-compatible HTTP server tests, Anthropic Messages API mock tests, fake Antigravity/OpenCode/Claude/ACP scripts, swarm chaos/property tests, security, repo-index, provider catalog/connect, interactive workspace tests and core streaming run-observer/localization suites) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | **pass** — 0 warnings |
 | `cargo fmt --all -- --check` | **pass** — 0 diffs |
 | `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` | **pass** (Tauri 2.13 shell compiles; full bundle/installer not built) |
@@ -35,10 +35,34 @@ done, what was actually measured, and what is deliberately / honestly not done.
 | 4 SQLite, history, stats, escalation, verification, rollback | done | Migrations 0001–0003; store/replay/stats/verify/snapshot/rollback; queue. |
 | 5 Swarm: DAG, worktrees, claims, merge queue, fallback, queue | done | `crates/core/src/swarm/*`, recipes, persistent resumable engine, tests incl. merge rollback/conflicts. |
 | 6 Security policies, secrets, audit, injection defense | done | `crates/security` (75 tests), audit chain, secret masking, trust wrapper, approval risk. |
-| 7 CLI/TUI + snapshots | done (except daemon CLI) | `crates/cli` commands, JSON/CI modes, exit codes, insta snapshot, styled panels/spinners/limit bars, `limits --watch`, animated ratatui TUI, human output EN/RU (`--lang ru`, `HIVE_LANG=ru`, `[ui] language`). Loopback WebSocket server is library-level and tested; **no `hive daemon` subcommand** ships in v0.1.0. |
+| 7 CLI/TUI + snapshots | done (except daemon CLI) | `crates/cli` commands, JSON/CI modes, exit codes, insta snapshot, styled panels/spinners/limit bars, `limits --watch`, human output EN/RU (`--lang ru`, `HIVE_LANG=ru`, `[ui] language`). Bare `hive` opens the interactive OpenCode-style workspace (`workspace.rs`: streaming chat, composer/editor, slash-command palette, runtime model picker, provider manager with CLI/API modes, session resume with history context, approvals/cancel, sidebar, updates/suggestions/init); non-TTY bare `hive` prints help. `hive tui` remains the legacy swarm dashboard (ratatui). Loopback WebSocket server is library-level and tested; **no `hive daemon` subcommand** ships in v0.1.0. |
 | 8 Desktop UI (Tauri + Svelte) | done (shell checked) | Full Svelte UI fed from the real CLI snapshot (`hive ui snapshot --json` + doctor/providers catalog) through `TauriBridge`, empty production defaults (demo data only in `src/test/fixtures.ts`), provider management and GitHub update/suggestion controls; Tauri 2 shell + CSP + minimal capability + icons; `cargo check` passes. Installer/signing gap. |
 | 9 Other providers, discovery, onboarding, local models, MCP/hooks | done with gaps (see below) | Codex, OpenCode CLI, Claude Code CLI, Antigravity CLI (`agy`), Anthropic Messages API, OpenAI-compatible/local HTTP, ACP, plus catalog/connect for API modes (OpenCode Inference, Gemini API, OpenAI, OpenRouter) and guided entries for Grok Build ACP, Kiro, Pi, Muse Code, fx and ACP Registry (`docs/PROVIDERS.md`); discovery; MCP registry; hooks; repo-index. Gaps listed below. |
 | 10 Packaging, CI, docs, release | done | CI/release workflows, deny/gitleaks configs, Dependabot, READMEs, CHANGELOG, PROGRESS; GitHub feature suggestions (`hive suggest`) and release update checker/self-updater (`hive update --check/--install`); tag/release cut at v0.1.0 and follow-up changes on `main`. |
+
+## Interactive workspace (`hive`)
+
+- **Entry and lifecycle:** `hive` with no subcommand opens the full-screen ratatui/crossterm
+  workspace; stdin/stdout must be a TTY (pipes/CI print help and exit 0). Terminal raw mode,
+  alternate screen and bracketed paste are restored through an RAII guard. `hive tui` remains the
+  legacy swarm dashboard.
+- **Chat:** prompts run on a worker thread (own WAL SQLite connection + provider registry) and
+  stream via `hive_core::run::run_task_with_observer` (`Started`/`Routed`/`TextDelta`/`Warning`).
+  Responses render markdown-ish (headings, bullets, inline/fenced code), route metadata, cost,
+  verification results and provider switches. Follow-up prompts reuse the active thread and
+  `RunOptions.prompt_context` supplies compact history of completed turns to the provider without
+  changing the routed goal, task title or stored turn prompt. `Esc`/`Ctrl+C` cancels; approvals
+  render a risk/policy prompt answered with `a`/`s`/`d`/`c`.
+- **Commands in the TUI:** `/help`, `/model [auto|<provider> <model>|<provider>/<model>]` (runtime
+  model picker), `/providers` (catalog, CLI login/install hints, masked API-key entry via the OS
+  credential store, `x` disconnect, `r` refresh), `/mode`, `/effort`, `/sessions`, `/new`,
+  `/clear`, `/status`, `/limits`, `/update [check|install]` (confirm modal), `/suggest`, `/init`
+  (`AGENTS.md` only if missing), `/quit`.
+- **Honest gaps:** official CLI logins are displayed as copyable commands and still run in the
+  user's shell (only API keys are stored from the TUI); tests cover state/renderings/modals with
+  constructors and do not write to the real OS credential store or hit live GitHub; streaming
+  applies to providers that emit deltas (Fake/OpenCode/Claude/Anthropic/OpenAI-compatible/Codex
+  event stream), while Antigravity's JSON envelope returns at completion.
 
 ## Phase 9 details and known gaps
 
@@ -120,9 +144,10 @@ done, what was actually measured, and what is deliberately / honestly not done.
   navigation, auto-refresh) but not a full editing UI; no TUI golden screenshot snapshot beyond
   the rendering tests and the CLI eval text snapshot.
 - Desktop static frontend uses `MockBridge` when not inside Tauri; the native `TauriBridge`
-  currently wires `runDoctor` and `submitTask` (via `hive run --json`), while other UI actions
-  (swarm controls, settings persistence, approvals) remain interactive simulation in v0.1.0.
-  The Rust `hive_cli` bridge is generic, so wiring the remaining actions is incremental work.
+  wires the real snapshot, doctor, provider catalog connect/disconnect, update check/install and
+  GitHub suggestion actions. Swarm controls, settings persistence and approval interactions
+  remain browser-preview-only in v0.1.0; the Rust `hive_cli` bridge is generic, so wiring the
+  remaining actions is incremental work.
 - GitHub Actions CI (`ci.yml`) passed on Windows, macOS and Linux (fmt, clippy, tests,
   frontend test/check/build, Tauri check, cargo-deny, gitleaks, SBOM). Branch protection on
   `main` requires those five checks. Release `v0.1.0` is published with CLI archives for
@@ -132,8 +157,8 @@ done, what was actually measured, and what is deliberately / honestly not done.
 
 ## Measured numbers
 
-- Rust tests: 293 passing across 32 test binaries.
-- Frontend tests: 37 passing (5 files, including axe checks with contrast disabled in jsdom);
+- Rust tests: 340 passing across 37 test binaries.
+- Frontend tests: 42 passing (5 files, including axe checks with contrast disabled in jsdom);
   build output as above.
 - `hive eval`: classifier eval set 68 tasks / 9 traps (see `hive eval --json` for exact
   precision/recall and trap counts at runtime).

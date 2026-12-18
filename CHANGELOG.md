@@ -8,6 +8,14 @@ All notable changes to HiveRoute are documented here. The format follows
 
 ### Added
 
+- **Interactive workspace for `hive`**: running `hive` with no subcommand opens a full-screen
+  OpenCode-style TUI with a multiline composer, streaming assistant output, inline routing and
+  verification metadata, approval prompts, session resume, and slash commands for models,
+  providers (CLI login and masked API-key entry stored in the OS credential store), routing
+  mode, effort, limits, status, GitHub updates/suggestions and `AGENTS.md` initialization. Bare
+  `hive` without a TTY prints help instead of hanging; `hive tui` stays as the legacy dashboard.
+- **Streaming run observer**: `hive_core::run::run_task_with_observer` and `RunObserver` emit
+  started/routed/text-delta/warning events while keeping `run_task` unchanged.
 - **Provider catalog and connections**: `hive providers catalog [--json]` lists current provider
   agents/APIs (Codex, Claude, OpenCode, Antigravity, OpenRouter, local endpoints, Grok Build ACP,
   and guided setup for Kiro, Pi, Muse Code, fx and ACP Registry) with CLI/official-login and API

@@ -131,6 +131,16 @@ fn version_help_and_usage_exit_codes() {
     ] {
         assert!(text.contains(cmd), "help missing {cmd}");
     }
+    // With no subcommand and no TTY, `hive` prints the help (with interactive hint) instead of
+    // hanging on raw keyboard input.
+    let out = hive().assert().success().get_output().stdout.clone();
+    let text = String::from_utf8_lossy(&out);
+    assert!(text.contains("Usage: hive"), "unexpected bare help: {text}");
+    assert!(
+        text.contains("interactive workspace"),
+        "missing hint: {text}"
+    );
+
     // Clap usage error -> exit code 2.
     hive().arg("definitely-not-a-command").assert().code(2);
     hive().args(["run"]).assert().code(2); // missing prompt

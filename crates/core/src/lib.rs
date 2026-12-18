@@ -30,8 +30,9 @@ pub use error::CoreError;
 pub use models::*;
 pub use registry::ProviderRegistry;
 pub use run::{
-    run_task, AllowAllApprovals, ApprovalHandler, ApprovalPrompt, DenyAllApprovals,
-    PolicyOnlyApprovals, RunOptions, RunReport,
+    run_task, run_task_with_observer, AllowAllApprovals, ApprovalHandler, ApprovalPrompt,
+    DenyAllApprovals, NoopObserver, PolicyOnlyApprovals, RunEvent, RunObserver, RunOptions,
+    RunReport,
 };
 pub use store::Store;
 

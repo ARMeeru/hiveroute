@@ -34,6 +34,9 @@ git clone https://github.com/endeprys/hiveroute.git
 cd hiveroute
 cargo build --release -p hive-cli
 
+# interactive workspace (OpenCode-style): open and work — type a task immediately
+./target/release/hive
+
 # offline demo — no provider needed
 ./target/release/hive run --provider fake "Fix the failing parser test"
 
@@ -55,11 +58,10 @@ cargo build --release -p hive-cli
 ./target/release/hive swarm recipes
 ./target/release/hive swarm run --provider fake --ci "Add CSV export with tests"
 
-# interactive dashboard
+# legacy swarm dashboard
 ./target/release/hive tui
 
 # other surfaces
-./target/release/hive tui
 ./target/release/hive stats
 ./target/release/hive explain <turn-id>
 ./target/release/hive completions powershell
@@ -95,6 +97,33 @@ Provider selection:
   `gemini-api`, `openai-api`, `openrouter`, `local`, `openai-compat:<name>`, `local:<name>`,
   `acp:<name>` pin one provider.
 
+### Interactive workspace (`hive`)
+
+Run `hive` with no subcommand in a terminal and you land in a full-screen OpenCode-style
+workspace — no separate commands needed to start:
+
+- **Chat and work immediately:** type a task in the composer and press `Enter`. Tokens stream
+  live, routing decisions explain which provider/model/effort was picked, and verification results,
+  approvals and errors appear inline. Follow-up messages continue the same session thread.
+- **Everything via `/` commands** (filtered palette opens as you type `/`):
+  `/help`, `/model [auto|<provider> <model>]` (runtime model picker), `/providers` (or `/connect`)
+  for provider catalog + CLI/API mode connection, `/sessions` & `/new` (resume or start a thread),
+  `/mode [cost|balanced|quality]`, `/effort [low|medium|high|auto]`, `/limits`, `/status`,
+  `/update [check|install]`, `/suggest`, `/init`, `/clear`, `/quit`.
+- **Approvals and cancellation:** approval requests appear as a prompt (`a` allow, `s` allow for
+  session, `d` deny, `c` cancel) with risk/policy details. While a task runs, the status bar
+  animates and `Esc` / `Ctrl+C` cancels the turn.
+- **Keys and editing:** `Enter` send, `Ctrl+J` newline, arrow keys/Home/End/Backspace/Delete,
+  `Ctrl+U`/`Ctrl+W`, input history with Up/Down, `PgUp`/`PgDn` scroll the transcript, `Ctrl+B`
+  toggles the right sidebar (route, session, providers, limits). A narrow terminal hides the
+  sidebar automatically.
+- **Provider connections inside the TUI:** `/providers` lists the real catalog with CLI login and
+  API modes; selecting an API mode asks for the key in a masked input and stores it only in the OS
+  credential store (`x` disconnects). Selecting a CLI mode shows the official login command and
+  install hint.
+- When stdin/stdout is not a TTY (pipes, CI), bare `hive` prints help and exits instead of hanging.
+  `hive tui` remains available as the legacy swarm dashboard.
+
 ### Providers, GitHub suggestions and updates
 
 - `hive providers catalog [--json]` lists current agents/APIs with both non-API (official CLI
@@ -122,7 +151,7 @@ separated ids) if you want it in the automatic catalog. Antigravity uses `agy mo
 cd apps/desktop
 pnpm install
 pnpm dev                  # browser preview against the built-in mock bridge
-pnpm test                 # 37 Vitest + axe tests
+pnpm test                 # 42 Vitest + axe tests
 pnpm run check            # svelte-check
 pnpm build                # static frontend bundle
 pnpm tauri dev            # native shell (requires Tauri prerequisites)

@@ -32,6 +32,9 @@ git clone https://github.com/endeprys/hiveroute.git
 cd hiveroute
 cargo build --release -p hive-cli
 
+# интерактивное рабочее пространство (в стиле OpenCode): открыл и сразу работаешь
+.\target\release\hive.exe
+
 # офлайн-демо, провайдер не нужен
 .\target\release\hive.exe run --provider fake "Исправить падающий тест"
 
@@ -51,7 +54,7 @@ cargo build --release -p hive-cli
 # живой монитор лимитов (обновление каждые 30 секунд, полосы и обратный отсчёт)
 .\target\release\hive.exe limits --watch --interval 30
 
-# другие интерфейсы
+# легаси-дашборд роя
 .\target\release\hive.exe tui
 .\target\release\hive.exe stats
 .\target\release\hive.exe explain <turn-id>
@@ -84,6 +87,34 @@ reserve/critical порогов, а `hive limits --watch --interval 30` обно
   `gemini-api`, `openai-api`, `openrouter`, `local`, `openai-compat:<name>`, `local:<name>`,
   `acp:<name>` фиксируют одного провайдера.
 
+### Интерактивное рабочее пространство (`hive`)
+
+Запустите `hive` без подкоманды в терминале — откроется полноэкранное рабочее пространство в
+стиле OpenCode, где всё под рукой, без отдельных команд:
+
+- **Сразу чат и работа:** введите задачу в поле ввода и нажмите `Enter`. Ответ печатается
+  потоково, решения роутера объясняют выбранных провайдера/модель/effort, результаты проверок,
+  согласования и ошибки показываются прямо в ленте. Следующие сообщения продолжают ту же сессию.
+- **Всё через `/`-команды** (палитра с фильтрацией открывается при вводе `/`):
+  `/help`, `/model [auto|<provider> <model>]` (выбор моделей из runtime-каталога), `/providers`
+  (или `/connect`) — каталог провайдеров и подключение режимов CLI/API, `/sessions` и `/new`
+  (возобновить или начать сессию), `/mode [cost|balanced|quality]`,
+  `/effort [low|medium|high|auto]`, `/limits`, `/status`, `/update [check|install]`, `/suggest`,
+  `/init`, `/clear`, `/quit`.
+- **Согласования и отмена:** запрос согласования показывается с деталями риска и политики
+  (`a` разрешить, `s` разрешить для сессии, `d` отклонить, `c` отменить). Во время выполнения
+  статус-бар анимируется, `Esc` / `Ctrl+C` отменяют ход.
+- **Клавиши и редактирование:** `Enter` отправить, `Ctrl+J` перенос строки, стрелки/Home/End/
+  Backspace/Delete, `Ctrl+U`/`Ctrl+W`, история ввода — Up/Down, прокрутка ленты — `PgUp`/`PgDn`,
+  `Ctrl+B` — боковая панель (маршрут, сессия, провайдеры, лимиты). На узком терминале панель
+  скрывается автоматически.
+- **Подключение провайдеров внутри TUI:** `/providers` показывает реальный каталог с режимами
+  CLI-логина и API; при выборе API-режима ключ вводится в маскированном поле и сохраняется только
+  в системном хранилище (`x` — отключить). Для CLI-режима показывается команда официального входа
+  и подсказка по установке.
+- Если stdin/stdout не TTY (pipe, CI), `hive` без аргументов печатает справку и завершается, а не
+  зависает. `hive tui` остаётся легаси-дашбордом роя.
+
 ### Провайдеры, идеи и обновления с GitHub
 
 - `hive providers catalog [--json]` показывает актуальный список агентов и API с режимами
@@ -110,7 +141,7 @@ reserve/critical порогов, а `hive limits --watch --interval 30` обно
 cd apps\desktop
 pnpm install
 pnpm dev                  # превью в браузере на mock-bridge
-pnpm test                 # 37 тестов Vitest + axe
+pnpm test                 # 42 теста Vitest + axe
 pnpm run check            # svelte-check
 pnpm build                # статическая сборка фронтенда
 pnpm tauri dev            # нативное окно (нужны зависимости Tauri)

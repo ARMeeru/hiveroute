@@ -32,7 +32,8 @@ crates/repo-index Instruction loading, project memory, mentions parser, light re
 crates/core       SQLite + migrations + repositories, config, swarm engine (DAG, claims,
                   blackboard, merge queue), verification/anti-regression, fallback/handoff,
                   queue scheduler, attachments, replay, stats, hooks, MCP registry, loopback API.
-crates/cli        `hive` binary: subcommands, --json, --ci, TUI (ratatui).
+crates/cli        `hive` binary: subcommands, --json, --ci, interactive workspace (`hive`,
+                  OpenCode-style chat/commands) and legacy dashboard TUI (ratatui).
 tools/fake-codex-server  Scripted stdio JSON-RPC server for deterministic tests/demos.
 apps/desktop      Tauri 2 shell + Svelte 5/Vite UI (en/ru, dark/light/system).
 ```
@@ -250,6 +251,16 @@ flagged before sending.
   status bar (RAM/CPU, agents, Codex version, git, checks), history/search, statistics, router
   decisions, diagnostics, settings, 5-step onboarding, empty/error states. i18n en/ru, themes
   dark/light/system, reduced-motion, keyboard nav, command palette (Ctrl/Cmd+K).
+- The **interactive workspace** (`hive` with no subcommand) runs a ratatui/crossterm event loop
+  on the main thread and a worker thread that owns the provider registry and a WAL SQLite
+  connection. `hive_core::run::run_task_with_observer` emits `Started`/`Routed`/`TextDelta`/
+  `Warning` events through a `RunObserver` channel for live streaming, while `ApprovalHandler`
+  bridges provider approval requests to a modal prompt and blocks until the user decides.
+  Follow-up prompts reuse the stored thread id (`RunOptions.thread_id`). All slash commands
+  (models, providers/catalog connections, sessions, routing mode, effort, limits, status,
+  updates, suggestions, `AGENTS.md` init) execute inside the workspace; provider API keys are
+  entered in a masked modal and written directly to the OS credential store. Without a TTY bare
+  `hive` prints help. `hive tui` keeps the read-only swarm dashboard.
 - **TUI**: ratatui panels for agents board, limits, approvals, stats; same core data.
 - **Events**: batched 30–60 ms; lists virtualized; lazy panels; no idle timers.
 - **Mockups**: clickable HTML in `docs/ux/index.html` covering all required screens/states;

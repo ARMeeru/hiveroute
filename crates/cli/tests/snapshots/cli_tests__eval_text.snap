@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/cli_tests.rs
+expression: text
+---
+Rule classifier eval on 68 labeled tasks (9 traps)
+  complexity exact:     100.0%
+  complexity within 1:  100.0%
+  deep-reasoning acc.:  100.0%
+  task type accuracy:   100.0%
+  traps passed:         9/9
+  thresholds:           PASS

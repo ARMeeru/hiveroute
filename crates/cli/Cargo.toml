@@ -1,0 +1,40 @@
+﻿[package]
+name = "hive-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "hive"
+path = "src/main.rs"
+
+[dependencies]
+hive-protocol = { path = "../protocol" }
+hive-router = { path = "../router" }
+hive-classifier = { path = "../classifier" }
+hive-providers = { path = "../providers" }
+hive-security = { path = "../security" }
+hive-repo-index = { path = "../repo-index" }
+hive-core = { path = "../core" }
+clap.workspace = true
+clap_complete.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+ratatui.workspace = true
+crossterm.workspace = true
+rand.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+assert_cmd.workspace = true
+predicates.workspace = true
+insta.workspace = true
+tempfile.workspace = true

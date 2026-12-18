@@ -1,0 +1,115 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cli:
+    name: CLI (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            archive: tar.gz
+          - name: windows-x86_64
+            os: windows-latest
+            archive: zip
+          - name: macos-aarch64
+            os: macos-latest
+            archive: tar.gz
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release CLI
+        run: cargo build --release --locked -p hive-cli
+      - name: Package CLI (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp target/release/hive dist/hive
+          cp README.md README.ru.md LICENSE THIRD_PARTY_NOTICES.md CHANGELOG.md dist/
+          tar -C dist -czf "hive-${{ matrix.name }}.${{ matrix.archive }}" hive README.md README.ru.md LICENSE THIRD_PARTY_NOTICES.md CHANGELOG.md
+      - name: Package CLI (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/hive.exe dist/hive.exe
+          Copy-Item README.md,README.ru.md,LICENSE,THIRD_PARTY_NOTICES.md,CHANGELOG.md dist/
+          Compress-Archive -Path dist/* -DestinationPath "hive-${{ matrix.name }}.${{ matrix.archive }}" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-${{ matrix.name }}
+          path: hive-${{ matrix.name }}.${{ matrix.archive }}
+          if-no-files-found: error
+
+  desktop-web:
+    name: Desktop web bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Install and build frontend
+        working-directory: apps/desktop
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm run check
+          pnpm build
+      - name: Package web bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -C apps/desktop/dist -czf hive-desktop-web-0.1.0.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-desktop-web
+          path: hive-desktop-web-0.1.0.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: [cli, desktop-web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Generate checksums
+        run: |
+          set -euo pipefail
+          cd artifacts
+          ls -la
+          sha256sum hive-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create or update release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/hive-*
+            artifacts/SHA256SUMS.txt
+            artifacts/hiveroute-sbom*
+          fail_on_unmatched_files: false

@@ -1,0 +1,12 @@
+title = "HiveRoute gitleaks configuration"
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Secret-scanner and attachment tests contain intentionally fake credentials built at runtime; docs/ux and fixtures are static design/schema data"
+paths = [
+  '''crates/security/src/secrets\.rs''',
+  '''crates/core/tests/verify_attachments\.rs''',
+  '''fixtures/.*''',
+  '''docs/ux/.*''',
+]

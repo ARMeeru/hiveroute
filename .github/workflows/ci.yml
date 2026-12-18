@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format check
+        if: runner.os == 'Linux'
+        run: cargo fmt --all -- --check
+      - name: Clippy (deny warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --workspace
+      - name: Build release CLI
+        run: cargo build --release -p hive-cli
+      - name: Smoke test CLI (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          ./target/release/hive --version
+          ./target/release/hive eval --json > /dev/null
+          ./target/release/hive swarm recipes
+      - name: Smoke test CLI (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./target/release/hive.exe --version
+          ./target/release/hive.exe eval --json | Out-Null
+          ./target/release/hive.exe swarm recipes
+      - name: Upload CLI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hive-${{ matrix.os }}
+          path: |
+            target/release/hive
+            target/release/hive.exe
+          if-no-files-found: ignore
+          retention-days: 7
+
+  desktop:
+    name: Desktop UI (Svelte + Tauri check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+      - name: Frontend unit and axe tests
+        working-directory: apps/desktop
+        run: pnpm test
+      - name: Svelte type check
+        working-directory: apps/desktop
+        run: pnpm run check
+      - name: Frontend production build
+        working-directory: apps/desktop
+        run: pnpm build
+      - name: Frontend dependency licences
+        working-directory: apps/desktop
+        run: pnpm dlx license-checker --summary
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-web-dist
+          path: apps/desktop/dist
+          retention-days: 7
+      - name: Install Tauri Linux prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev libayatana-appindicator3-dev
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - name: Tauri shell cargo check
+        run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+  supply-chain:
+    name: Supply chain (licences, advisories, secrets, SBOM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rust licence, advisory and source check
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --all-features
+      - name: Secret scan (gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect \
+            --source /repo --config /repo/.gitleaks.toml --no-git --redact --verbose
+      - name: Generate SPDX SBOM (syft)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: hiveroute.spdx.json
+          upload-artifact: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hiveroute-sbom
+          path: hiveroute.spdx.json
+          retention-days: 30

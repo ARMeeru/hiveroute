@@ -25,10 +25,17 @@ fn fake_codex_bin() -> PathBuf {
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root");
-    let mut candidates = vec![root.join("target").join("debug").join(name)];
+    let target_root = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .map(|p| if p.is_absolute() { p } else { root.join(p) })
+        .unwrap_or_else(|| root.join("target"));
+    let mut candidates = vec![target_root.join("debug").join(name)];
     if let Ok(exe) = std::env::current_exe() {
         if let Some(debug_dir) = exe.parent().and_then(|p| p.parent()) {
             candidates.push(debug_dir.join(name));
+        }
+        if let Some(deps_dir) = exe.parent() {
+            candidates.push(deps_dir.join(name));
         }
     }
     if let Some(found) = candidates.iter().find(|c| c.is_file()) {

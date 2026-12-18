@@ -11,40 +11,50 @@ fn fake_bin() -> PathBuf {
     if let Some(p) = std::env::var_os("FAKE_CODEX_BIN") {
         return PathBuf::from(p);
     }
-    // Integration tests live in <target>/debug/deps/.
-    let exe = std::env::current_exe().expect("current exe");
-    let debug_dir = exe
-        .parent()
-        .and_then(|p| p.parent())
-        .expect("debug dir")
-        .to_path_buf();
-    let name = if cfg!(windows) {
-        "fake-codex-server.exe"
-    } else {
-        "fake-codex-server"
-    };
-    let candidate = debug_dir.join(name);
-    if candidate.is_file() {
-        return candidate;
-    }
-    // Build it on demand for `cargo test -p hive-providers`.
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let root = manifest
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root");
+    let name = if cfg!(windows) {
+        "fake-codex-server.exe"
+    } else {
+        "fake-codex-server"
+    };
+    let target_root = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .map(|p| if p.is_absolute() { p } else { root.join(p) })
+        .unwrap_or_else(|| root.join("target"));
+    let mut candidates = vec![target_root.join("debug").join(name)];
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(debug_dir) = exe.parent().and_then(|p| p.parent()) {
+            candidates.push(debug_dir.join(name));
+        }
+        if let Some(deps_dir) = exe.parent() {
+            candidates.push(deps_dir.join(name));
+        }
+    }
+    if let Some(found) = candidates.iter().find(|c| c.is_file()) {
+        return found.clone();
+    }
+    // Build it on demand for `cargo test -p hive-providers`.
     let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .args(["build", "-p", "fake-codex-server"])
         .current_dir(root)
         .status()
         .expect("build fake-codex-server");
     assert!(status.success(), "building fake-codex-server failed");
-    assert!(
-        candidate.is_file(),
-        "fake-codex-server binary not found at {}",
-        candidate.display()
+    if let Some(found) = candidates.iter().find(|c| c.is_file()) {
+        return found.clone();
+    }
+    panic!(
+        "fake-codex-server binary not found; looked in: {}",
+        candidates
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
     );
-    candidate
 }
 
 fn fake_config(scenario: &str, record: Option<&Path>) -> CodexProviderConfig {

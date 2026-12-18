@@ -141,21 +141,21 @@ pub fn check_mcp_health(server: &McpServerRecord) -> Result<bool, CoreError> {
             .map(|p| {
                 std::env::split_paths(&p).any(|dir| {
                     let direct = dir.join(command);
-                    if direct.is_file() {
-                        return true;
+                    #[cfg(not(windows))]
+                    {
+                        direct.is_file()
                     }
                     #[cfg(windows)]
                     {
+                        if direct.is_file() {
+                            return true;
+                        }
                         let exts =
                             std::env::var("PATHEXT").unwrap_or_else(|_| ".EXE;.CMD;.BAT".into());
                         exts.split(';').filter(|e| !e.is_empty()).any(|ext| {
                             dir.join(format!("{command}{}", ext.to_ascii_lowercase()))
                                 .is_file()
                         })
-                    }
-                    #[cfg(not(windows))]
-                    {
-                        false
                     }
                 })
             })

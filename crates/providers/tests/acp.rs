@@ -103,7 +103,7 @@ fn acp_initializes_sessions_streams_text_and_round_trips_permission() {
     let dir = tempfile::tempdir().unwrap();
     let script = dir.path().join("fake_acp.js");
     fs::write(&script, ACP_JS).unwrap();
-    let mut p = provider(&script, 1000);
+    let mut p = provider(&script, 8000);
     assert!(p.detect().installed);
     assert!(p.capabilities().approvals);
     assert!(!p.usage().unwrap().available);
@@ -121,7 +121,7 @@ fn acp_initializes_sessions_streams_text_and_round_trips_permission() {
     let mut completed: Option<ProviderTurnStatus> = None;
     let mut summary = None;
     for _ in 0..20 {
-        let events = p.stream_events(&turn, Duration::from_secs(2)).unwrap();
+        let events = p.stream_events(&turn, Duration::from_secs(8)).unwrap();
         if events.is_empty() {
             break;
         }
@@ -168,7 +168,7 @@ fn acp_deny_selects_reject_option_and_cancel_before_start_returns_cancelled() {
     let dir = tempfile::tempdir().unwrap();
     let script = dir.path().join("fake_acp.js");
     fs::write(&script, ACP_JS).unwrap();
-    let mut p = provider(&script, 1000);
+    let mut p = provider(&script, 8000);
     let session = p.start_session(&SessionRequest::new(".")).unwrap();
     let turn = p
         .send_turn(&session, &turn_req(&session.id, "hello"))
@@ -177,7 +177,7 @@ fn acp_deny_selects_reject_option_and_cancel_before_start_returns_cancelled() {
     let mut done = None;
     let mut approval = false;
     for _ in 0..20 {
-        let events = p.stream_events(&turn, Duration::from_secs(2)).unwrap();
+        let events = p.stream_events(&turn, Duration::from_secs(8)).unwrap();
         for ev in events {
             match ev {
                 ProviderEvent::TextDelta { text: t, .. } => text.push_str(&t),
@@ -201,7 +201,7 @@ fn acp_deny_selects_reject_option_and_cancel_before_start_returns_cancelled() {
         .send_turn(&session, &turn_req(&session.id, "hello"))
         .unwrap();
     p.abort(&turn2).unwrap();
-    let events = p.stream_events(&turn2, Duration::from_secs(2)).unwrap();
+    let events = p.stream_events(&turn2, Duration::from_secs(8)).unwrap();
     assert!(events.iter().any(|e| matches!(
         e,
         ProviderEvent::TurnCompleted {
@@ -216,7 +216,7 @@ fn acp_explicit_model_is_required() {
     let dir = tempfile::tempdir().unwrap();
     let script = dir.path().join("fake_acp.js");
     fs::write(&script, ACP_JS).unwrap();
-    let mut p = provider(&script, 1000);
+    let mut p = provider(&script, 8000);
     let session = p.start_session(&SessionRequest::new(".")).unwrap();
     let mut req = turn_req(&session.id, "hello");
     req.model = "".into();

@@ -21,7 +21,8 @@ done, what was actually measured, and what is deliberately / honestly not done.
 | `pnpm run check` (apps/desktop) | **pass** — svelte-check 0 errors, 0 warnings |
 | `pnpm build` (apps/desktop) | **pass** — 128 modules, JS 267.13 kB (gzip 83.34 kB), CSS 25.82 kB (gzip 5.60 kB), plus a 2.70 kB core chunk (gzip 1.11 kB) |
 | `hive eval` | 68/68 labeled tasks classified; see `hive eval --json` for per-trap metrics |
-| `hive update --check --json` (live GitHub) | **pass** — current `0.1.0`, latest `0.1.0`, `updateAvailable: false`, release `v0.1.0` (published 2026-12-18T13:40:06Z), asset `hive-windows-x86_64.zip`, `error: null` |
+| `hive update --check --json` (live GitHub) | **pass** — current `0.1.1`, latest `0.1.1`, `updateAvailable: false`, release `v0.1.1` (published 2026-12-18T20:29:10Z), asset `hive-windows-x86_64.zip`, `error: null` |
+| GitHub release `v0.1.1` assets | **pass** — 5 assets (`hive-windows-x86_64.zip`, `hive-linux-x86_64.tar.gz`, `hive-macos-aarch64.tar.gz`, `hive-desktop-web-0.1.1.tar.gz`, `SHA256SUMS.txt`); every SHA-256 checksum verified; the shipped Windows `hive.exe --version` reports `hive 0.1.1` |
 | UX screenshots | 10 PNGs captured from the built frontend via headless Chrome (dark/light, EN/RU, 390px, errors, stats, diagnostics, settings) |
 | Real provider live calls | OpenCode CLI smoke-checked manually (`opencode models`, one low-effort free-pool call) during research; **not** part of CI. Codex live mode not exercised in tests (fake App Server only). |
 | Tauri installer / signing | **not done** — no `pnpm tauri build` installer or code-signing certificate; shell was only `cargo check`ed. |
@@ -99,7 +100,7 @@ done, what was actually measured, and what is deliberately / honestly not done.
   mock the bridge; no live Tauri GUI smoke test was run here (shell `cargo check`/`fmt` and the
   Vite build only). Toggle persistence was verified through the CLI against a temporary
   `HIVE_DATA_DIR` (the real user database was not modified). The live GitHub release check
-  reports current = latest = `0.1.0`, `updateAvailable: false`.
+  reports current = latest = `0.1.1`, `updateAvailable: false`.
 
 ## Phase 9 details and known gaps
 
@@ -187,8 +188,9 @@ done, what was actually measured, and what is deliberately / honestly not done.
   remaining actions is incremental work.
 - GitHub Actions CI (`ci.yml`) passed on Windows, macOS and Linux (fmt, clippy, tests,
   frontend test/check/build, Tauri check, cargo-deny, gitleaks, SBOM). Branch protection on
-  `main` requires those five checks. Release `v0.1.0` is published with CLI archives for
-  Linux x86_64, Windows x86_64 and macOS aarch64, desktop web bundle and `SHA256SUMS.txt`.
+  `main` requires those five checks. Release `v0.1.1` is published with CLI archives for
+  Linux x86_64, Windows x86_64 and macOS aarch64, desktop web bundle and `SHA256SUMS.txt`
+  (v0.1.0 remains available).
 - Windows `.cmd`/`.ps1` shims: batch shims are wrapped with `cmd.exe /c`; `.ps1` shims are not
   executed directly (discovery resolves `.cmd` first; users can set `HIVE_*_BIN` to an `.exe`).
 

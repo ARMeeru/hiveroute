@@ -99,8 +99,10 @@ done, what was actually measured, and what is deliberately / honestly not done.
   currently wires `runDoctor` and `submitTask` (via `hive run --json`), while other UI actions
   (swarm controls, settings persistence, approvals) remain interactive simulation in v0.1.0.
   The Rust `hive_cli` bridge is generic, so wiring the remaining actions is incremental work.
-- CI/release workflows are committed but only verified by local equivalents until GitHub Actions
-  runs them after push; no branch protection configured from this environment.
+- GitHub Actions CI (`ci.yml`) passed on Windows, macOS and Linux (fmt, clippy, tests,
+  frontend test/check/build, Tauri check, cargo-deny, gitleaks, SBOM). Branch protection on
+  `main` requires those five checks. Release `v0.1.0` is published with CLI archives for
+  Linux x86_64, Windows x86_64 and macOS aarch64, desktop web bundle and `SHA256SUMS.txt`.
 - Windows `.cmd`/`.ps1` shims: batch shims are wrapped with `cmd.exe /c`; `.ps1` shims are not
   executed directly (discovery resolves `.cmd` first; users can set `HIVE_*_BIN` to an `.exe`).
 

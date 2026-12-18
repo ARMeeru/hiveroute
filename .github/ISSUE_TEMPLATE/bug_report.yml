@@ -1,6 +1,9 @@
+---
 name: Bug report
 description: Report something that does not work
+title: "[Bug]: "
 labels: [bug]
+---
 body:
   - type: textarea
     id: what

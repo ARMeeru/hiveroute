@@ -16,19 +16,14 @@
 - **What T3 does:** the composer model picker changes provider, model and reasoning effort inside
   an existing thread. A same-harness change is stored as `OrchestrationV2ModelSwitch { from, to }`
   on the next user message and rendered as a compact divider showing only what changed (model
-  name and/or effort, e.g. `Sonnet → Opus high`). A cross-provider switch records a context
+  name and/or effort, e.g. `model-a → model-b high`). A cross-provider switch records a context
   handoff instead: a budgeted history transfer to the new provider session.
-- **Evidence:** `docs/user/README.md` ("switch providers or models mid-thread");
-  `docs/user/portable-handoffs.md`; `packages/contracts/src/orchestrationV2.ts:2013`;
+- **Evidence:** `docs/user/README.md`; `docs/user/portable-handoffs.md`;
+  `packages/contracts/src/orchestrationV2.ts:2013`;
   `apps/web/src/components/chat/V2LifecycleRow.tsx:803`;
-  `apps/mobile/src/features/threads/thread-handoff-row.tsx:113`;
-  `packages/client-runtime/src/handoff.ts:122`;
-  `apps/server/src/orchestration-v2/ProviderSwitchService.ts`;
-  `packages/provider-core/src/server/selectionTransition.ts:24` (`supportsModelSwitchInSession`).
+  `packages/provider-core/src/server/selectionTransition.ts:24`.
 - **Decision:** Take, rewritten.
-- **Reason:** routing changes are the heart of HiveRoute; hiding them would make stats, replay
-  and "why this model" answers lie. Whether a switch can happen in-session is a provider
-  capability, never an assumption.
+- **Reason:** routing changes are the heart of HiveRoute; hiding them would make stats, replay and "why this model" answers lie. Whether a switch happens in-session is a provider capability, never an assumption.
 - **HiveRoute task idea:** P2 protocol items `model_switch` and `handoff`; P4 persist them in
   thread history; P7 TUI divider, P8 desktop divider; providers declare `switch_in_session`
   and `rewind` capabilities in `crates/providers`.
@@ -94,8 +89,7 @@
   `apps/server/src/project/ProjectSetupScriptRunner.ts`; `docs/user/thread-sidebar.md`
   (worktree cleanup on settle).
 - **Decision:** Take, rewritten as `hive.json`.
-- **Reason:** parallel agents need deterministic worktree setup and cleanup. Hooks are also a
-  security surface: they must be explicit, permission-gated, time-limited and audited.
+- **Reason:** parallel agents need deterministic worktree setup and cleanup, and hooks are a security surface that must be explicit, permission-gated, time-limited and audited.
 - **HiveRoute task idea:** P5 `hive.json` schema plus setup/settle hooks in the worktree manager;
   P6 approval policy and process-tree kill; P8 "Actions" menu and a run log.
 - **Licence:** MIT; schema idea only. Use our own field names where T3's are brand-specific.
@@ -141,7 +135,7 @@
   probes are deliberately passive: they must not start MCP servers, run hooks or open a login.
 - **Evidence:** `docs/user/welcome-page.md`; `docs/user/install.md` ("Providers");
   `apps/server/src/provider/ProviderRegistry.ts`;
-  `apps/server/src/provider/localBinaryProbe.ts`; `docs/user/providers-acp.md`.
+  `apps/server/src/provider/localBinaryProbe.ts`.
 - **Decision:** Take.
 - **Reason:** HiveRoute has the same discovery problem, and the passive-probe rule is a security
   requirement (never read credentials, never start an agent just to check it).
@@ -187,28 +181,15 @@
 
 ## 11. UX / layout observations (what to learn, not copy)
 
-- **Shell:** left thread sidebar (Pinned / Active / Working / Settled / Snoozed, groups,
-  drag-to-settle), center conversation plus composer, right panel with Diff, Pull requests,
-  Subagents tabs and a terminal drawer, plus a thread-details card.
-- **Command palette:** `Cmd/Ctrl+K` is the main action surface; nearly every action has a
-  keybinding and a palette entry.
-- **Composer:** model picker, permission picker, attachments, queue-vs-steer behavior, and
-  context chips for files, PRs and threads. It is the control center, not just a text box.
-- **Onboarding:** the Welcome page offers optional account connect, agent setup cards
-  (install → sign in → paste code), project/conversation import and a phone QR.
-- **Permission prompts:** four modes (Supervised, Auto-accept edits, Auto, Full access) with
-  documented per-provider differences; approvals appear inline; subagent approvals surface in the
-  parent.
-- **Appearance:** light/dark/system; the web boot script follows the system preference by default
-  (`apps/web/index.html`), with built-in dark and light palettes, custom themes and
-  environment-published themes.
+- **Shell:** thread sidebar (Pinned / Active / Working / Settled / Snoozed, groups, drag-to-settle), conversation plus composer, right panel with Diff, Pull requests, Subagents and terminal, and a thread-details card.
+- **Command palette:** `Cmd/Ctrl+K` is the main action surface; nearly every action also has a keybinding.
+- **Composer:** model and permission pickers, attachments, queue-vs-steer, and context chips for files, PRs and threads. It is the control center, not just a text box.
+- **Onboarding:** a Welcome page with optional account connect, agent setup cards (install → sign in → paste code), project import and phone pairing.
+- **Permission prompts:** four modes (Supervised, Auto-accept edits, Auto, Full access), documented per-provider differences, inline approvals, and subagent approvals surfaced in the parent.
+- **Appearance:** light/dark/system; the web boot script follows the OS by default (`apps/web/index.html`), with custom and environment-published themes.
 - **Mobile:** a native Expo/React Native app with adaptive columns and sheets, not a web wrapper.
-- **HiveRoute take:** a three-pane desktop (threads / conversation / diff+details), a command
-  palette, the same permission vocabulary and inline approvals. Use our own icons, names,
-  spacing and colors; no T3 layout, brand assets or screenshots.
+- **HiveRoute take:** three panes (threads / conversation / diff+details), a command palette, the same permission vocabulary and inline approvals, with our own layout, icons, names and colors.
 
 ## Not mapped / out of scope
 
-- Voice input, read-aloud, browser automation, marketing site, T3 Connect relay, and the full
-  workflow engine: interesting, but they do not change HiveRoute's v0.1.0 architecture.
-- Anything not readable at the pinned commit is marked unverified in the research note.
+Voice, read-aloud, browser automation, the marketing site, the T3 Connect relay and the workflow engine: interesting, but they do not change HiveRoute's v0.1.0 architecture. Unreadable details are marked unverified in the research note.

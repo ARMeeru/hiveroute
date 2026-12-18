@@ -1,0 +1,1134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "AgentRunStatus": {
+      "enum": [
+        "queued",
+        "running",
+        "waiting_approval",
+        "verifying",
+        "done",
+        "failed",
+        "cancelled",
+        "paused",
+        "deferred"
+      ],
+      "type": "string"
+    },
+    "AlternativeDto": {
+      "properties": {
+        "effort": {
+          "$ref": "#/definitions/Effort"
+        },
+        "estCostPct": {
+          "format": "double",
+          "type": "number"
+        },
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "score": {
+          "format": "double",
+          "type": "number"
+        },
+        "tier": {
+          "$ref": "#/definitions/Tier"
+        }
+      },
+      "required": [
+        "effort",
+        "estCostPct",
+        "model",
+        "provider",
+        "score",
+        "tier"
+      ],
+      "type": "object"
+    },
+    "ApprovalDecision": {
+      "enum": [
+        "allow",
+        "deny",
+        "allow_for_session"
+      ],
+      "type": "string"
+    },
+    "ApprovalKind": {
+      "enum": [
+        "command_execution",
+        "file_change",
+        "permissions"
+      ],
+      "type": "string"
+    },
+    "ApprovalScope": {
+      "properties": {
+        "commandPattern": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "durationSecs": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "durationSecs"
+      ],
+      "type": "object"
+    },
+    "AttachmentRef": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "mimeType",
+        "name",
+        "sha256",
+        "sizeBytes"
+      ],
+      "type": "object"
+    },
+    "Capability": {
+      "enum": [
+        "swarm",
+        "router_explain",
+        "attachments",
+        "replay",
+        "stats",
+        "queue",
+        "mcp",
+        "hooks",
+        "terminal",
+        "tui"
+      ],
+      "type": "string"
+    },
+    "ClientHello": {
+      "properties": {
+        "capabilities": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "clientName": {
+          "type": "string"
+        },
+        "protocolVersion": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clientName",
+        "protocolVersion"
+      ],
+      "type": "object"
+    },
+    "ClientMessage": {
+      "oneOf": [
+        {
+          "properties": {
+            "attachments": {
+              "default": [],
+              "items": {
+                "$ref": "#/definitions/AttachmentRef"
+              },
+              "type": "array"
+            },
+            "effort": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Effort"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "goal": {
+              "type": "string"
+            },
+            "mode": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/RoutingMode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "project_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "submit_task"
+              ],
+              "type": "string"
+            },
+            "urgent": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "goal",
+            "request_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "task_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "cancel_task"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "task_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "approval_id": {
+              "type": "string"
+            },
+            "decision": {
+              "$ref": "#/definitions/ApprovalDecision"
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "scope": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ApprovalScope"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "enum": [
+                "approval_decision"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "approval_id",
+            "decision",
+            "request_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "goal": {
+              "type": "string"
+            },
+            "mode": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/RoutingMode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "project_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "plan_request"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "goal",
+            "request_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "list_stats"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "ping"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Effort": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "type": "string"
+    },
+    "LimitWindowDto": {
+      "properties": {
+        "durationMins": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "remainingPct": {
+          "format": "double",
+          "type": "number"
+        },
+        "resetsAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "usedPct": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "durationMins",
+        "remainingPct",
+        "usedPct"
+      ],
+      "type": "object"
+    },
+    "ProtocolErrorDto": {
+      "description": "JSON-friendly mirror of `ProtocolError` for schema completeness.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "RiskLevel": {
+      "enum": [
+        "read",
+        "write",
+        "network",
+        "outside_project"
+      ],
+      "type": "string"
+    },
+    "RouterDecisionDto": {
+      "properties": {
+        "alternatives": {
+          "items": {
+            "$ref": "#/definitions/AlternativeDto"
+          },
+          "type": "array"
+        },
+        "confidence": {
+          "format": "double",
+          "type": "number"
+        },
+        "effort": {
+          "$ref": "#/definitions/Effort"
+        },
+        "estExpectedPct": {
+          "format": "double",
+          "type": "number"
+        },
+        "estHighPct": {
+          "format": "double",
+          "type": "number"
+        },
+        "estLowPct": {
+          "format": "double",
+          "type": "number"
+        },
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": "string"
+        },
+        "tier": {
+          "$ref": "#/definitions/Tier"
+        },
+        "trace": {
+          "description": "Structured rules/weights/thresholds trace; shape is versioned with trace_version."
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "alternatives",
+        "confidence",
+        "effort",
+        "estExpectedPct",
+        "estHighPct",
+        "estLowPct",
+        "model",
+        "provider",
+        "reason",
+        "taskId",
+        "tier",
+        "trace",
+        "turnId"
+      ],
+      "type": "object"
+    },
+    "RoutingMode": {
+      "enum": [
+        "cost",
+        "balanced",
+        "quality"
+      ],
+      "type": "string"
+    },
+    "ServerEvent": {
+      "oneOf": [
+        {
+          "properties": {
+            "hello": {
+              "$ref": "#/definitions/ServerHello"
+            },
+            "type": {
+              "enum": [
+                "hello"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "hello",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accepted": {
+              "type": "boolean"
+            },
+            "message": {
+              "type": "string"
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "ack"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "accepted",
+            "message",
+            "request_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "current_action": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "effort": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Effort"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "elapsed_ms": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "est_cost_pct": {
+              "format": "double",
+              "type": "number"
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "progress": {
+              "format": "double",
+              "type": "number"
+            },
+            "provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "role": {
+              "type": "string"
+            },
+            "status": {
+              "$ref": "#/definitions/AgentRunStatus"
+            },
+            "task_id": {
+              "type": "string"
+            },
+            "thread_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tokens": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "agent_status"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "elapsed_ms",
+            "est_cost_pct",
+            "progress",
+            "role",
+            "status",
+            "task_id",
+            "tokens",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "effort": {
+              "$ref": "#/definitions/Effort"
+            },
+            "model": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "task_id": {
+              "type": "string"
+            },
+            "thread_id": {
+              "type": "string"
+            },
+            "tier": {
+              "$ref": "#/definitions/Tier"
+            },
+            "turn_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "turn_started"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "effort",
+            "model",
+            "provider",
+            "task_id",
+            "thread_id",
+            "tier",
+            "turn_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "thread_id": {
+              "type": "string"
+            },
+            "turn_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "turn_delta"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "text",
+            "thread_id",
+            "turn_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "cost_pct": {
+              "format": "double",
+              "type": "number"
+            },
+            "duration_ms": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "status": {
+              "$ref": "#/definitions/TurnStatus"
+            },
+            "summary": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "thread_id": {
+              "type": "string"
+            },
+            "tokens": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "turn_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "turn_completed"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "cost_pct",
+            "duration_ms",
+            "status",
+            "thread_id",
+            "tokens",
+            "turn_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "approval_id": {
+              "type": "string"
+            },
+            "can_allow_for_session": {
+              "type": "boolean"
+            },
+            "details": {
+              "type": "string"
+            },
+            "diff": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "expires_in_secs": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "kind": {
+              "$ref": "#/definitions/ApprovalKind"
+            },
+            "risk": {
+              "$ref": "#/definitions/RiskLevel"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "task_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "approval_requested"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "approval_id",
+            "can_allow_for_session",
+            "details",
+            "kind",
+            "risk",
+            "summary",
+            "task_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "limits": {
+              "items": {
+                "$ref": "#/definitions/LimitWindowDto"
+              },
+              "type": "array"
+            },
+            "type": {
+              "enum": [
+                "limit_update"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "limits",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "decision": {
+              "$ref": "#/definitions/RouterDecisionDto"
+            },
+            "type": {
+              "enum": [
+                "router_decision"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "decision",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "critical_path": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "est_cost_high_pct": {
+              "format": "double",
+              "type": "number"
+            },
+            "est_cost_low_pct": {
+              "format": "double",
+              "type": "number"
+            },
+            "run_id": {
+              "type": "string"
+            },
+            "tasks": {
+              "items": {
+                "$ref": "#/definitions/SwarmTaskDto"
+              },
+              "type": "array"
+            },
+            "type": {
+              "enum": [
+                "swarm_plan"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "critical_path",
+            "est_cost_high_pct",
+            "est_cost_low_pct",
+            "run_id",
+            "tasks",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "recoverable": {
+              "type": "boolean"
+            },
+            "type": {
+              "enum": [
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "recoverable",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "pong"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ServerHello": {
+      "properties": {
+        "acceptedCapabilities": {
+          "items": {
+            "$ref": "#/definitions/Capability"
+          },
+          "type": "array"
+        },
+        "capabilities": {
+          "items": {
+            "$ref": "#/definitions/Capability"
+          },
+          "type": "array"
+        },
+        "compatible": {
+          "type": "boolean"
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        },
+        "protocolVersion": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "serverVersion": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "acceptedCapabilities",
+        "capabilities",
+        "compatible",
+        "degraded",
+        "message",
+        "protocolVersion",
+        "serverVersion"
+      ],
+      "type": "object"
+    },
+    "SwarmTaskDto": {
+      "properties": {
+        "claimedFiles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "deps": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "estCostPct": {
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "progress": {
+          "format": "double",
+          "type": "number"
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "claimedFiles",
+        "deps",
+        "estCostPct",
+        "id",
+        "progress",
+        "role",
+        "status",
+        "title"
+      ],
+      "type": "object"
+    },
+    "Tier": {
+      "enum": [
+        "micro",
+        "low",
+        "medium",
+        "high"
+      ],
+      "type": "string"
+    },
+    "TurnStatus": {
+      "enum": [
+        "completed",
+        "failed",
+        "cancelled",
+        "limit_exhausted",
+        "rate_limited"
+      ],
+      "type": "string"
+    }
+  },
+  "description": "Bundle used only to teach `schemars` all root types so every definition is emitted.",
+  "properties": {
+    "agent_run_status": {
+      "$ref": "#/definitions/AgentRunStatus"
+    },
+    "alternative": {
+      "$ref": "#/definitions/AlternativeDto"
+    },
+    "approval_decision": {
+      "$ref": "#/definitions/ApprovalDecision"
+    },
+    "approval_kind": {
+      "$ref": "#/definitions/ApprovalKind"
+    },
+    "approval_scope": {
+      "$ref": "#/definitions/ApprovalScope"
+    },
+    "attachment_ref": {
+      "$ref": "#/definitions/AttachmentRef"
+    },
+    "capability": {
+      "$ref": "#/definitions/Capability"
+    },
+    "client_hello": {
+      "$ref": "#/definitions/ClientHello"
+    },
+    "client_message": {
+      "$ref": "#/definitions/ClientMessage"
+    },
+    "effort": {
+      "$ref": "#/definitions/Effort"
+    },
+    "limit_window": {
+      "$ref": "#/definitions/LimitWindowDto"
+    },
+    "protocol_error": {
+      "$ref": "#/definitions/ProtocolErrorDto"
+    },
+    "risk_level": {
+      "$ref": "#/definitions/RiskLevel"
+    },
+    "router_decision": {
+      "$ref": "#/definitions/RouterDecisionDto"
+    },
+    "routing_mode": {
+      "$ref": "#/definitions/RoutingMode"
+    },
+    "server_event": {
+      "$ref": "#/definitions/ServerEvent"
+    },
+    "server_hello": {
+      "$ref": "#/definitions/ServerHello"
+    },
+    "swarm_task": {
+      "$ref": "#/definitions/SwarmTaskDto"
+    },
+    "tier": {
+      "$ref": "#/definitions/Tier"
+    },
+    "turn_status": {
+      "$ref": "#/definitions/TurnStatus"
+    }
+  },
+  "required": [
+    "agent_run_status",
+    "alternative",
+    "approval_decision",
+    "approval_kind",
+    "approval_scope",
+    "attachment_ref",
+    "capability",
+    "client_hello",
+    "client_message",
+    "effort",
+    "limit_window",
+    "protocol_error",
+    "risk_level",
+    "router_decision",
+    "routing_mode",
+    "server_event",
+    "server_hello",
+    "swarm_task",
+    "tier",
+    "turn_status"
+  ],
+  "title": "ProtocolSchemaBundle",
+  "type": "object"
+}

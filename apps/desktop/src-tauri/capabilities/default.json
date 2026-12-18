@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal capability for the main window: no shell, fs or network plugin access; only the custom hive_cli command bridge.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

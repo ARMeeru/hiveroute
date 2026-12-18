@@ -141,15 +141,24 @@ reserve/critical порогов, а `hive limits --watch --interval 30` обно
 cd apps\desktop
 pnpm install
 pnpm dev                  # превью в браузере на mock-bridge
-pnpm test                 # 42 теста Vitest + axe
+pnpm test                 # 44 теста Vitest + axe
 pnpm run check            # svelte-check
 pnpm build                # статическая сборка фронтенда
 pnpm tauri dev            # нативное окно (нужны зависимости Tauri)
 pnpm tauri build          # установщики (в v0.1.0 не собирались в CI)
 ```
 
-Tauri-оболочка предоставляет webview только одну узкую команду `hive_cli(args)`, которая
-запускает локальный бинарник `hive` (переопределяется через `HIVE_BIN`). Плагины shell/fs/network
+Провайдеры подключаются на вкладке **«Провайдеры»** в верхней навигации десктопа (она же есть
+в «Настройках» и в мастере настройки). У OpenCode там два режима: **OpenCode CLI** показывает
+команды `npm install -g @opencode/cli` и `opencode auth login`, а кнопка «Подключить» проверяет
+установленный CLI; **OpenCode inference API** запрашивает API-ключ в маскированном поле и хранит
+его в системном хранилище ОС. Браузерное превью (`pnpm dev`) не запускает локальное ядро и
+показывает подсказку вместо каталога — используйте `pnpm tauri dev` (или `hive` / `hive tui`).
+Соберите CLI (`cargo build -p hive-cli`) или задайте `HIVE_BIN`: Tauri-оболочка сначала ищет
+`target/debug/hive.exe` (или `target/release/hive.exe`) в репозитории, затем `hive` в PATH.
+
+Tauri-оболочка предоставляет webview только узкие команды (`hive_cli`, подключение/отключение
+провайдеров, `hive_open_url`), которые запускают локальный бинарник `hive`. Плагины shell/fs/network
 не выданы; CSP ограничен self/IPC/loopback.
 
 Скриншоты (тёмная/светлая тема, EN/RU, ширина 390px, ошибка входа, пустая доска, статистика,

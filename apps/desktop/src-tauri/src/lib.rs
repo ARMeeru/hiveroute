@@ -5,7 +5,9 @@
 //! the system browser. No shell, filesystem or arbitrary network plugin is granted to the webview;
 //! the CSP is locked to self + IPC + localhost websockets.
 
+use std::collections::HashSet;
 use std::io::Write;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 fn validate_args(args: &[String]) -> Result<(), String> {
@@ -15,9 +17,59 @@ fn validate_args(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn local_hive_candidates() -> Vec<PathBuf> {
+    let suffix = std::env::consts::EXE_SUFFIX;
+    let profiles: &[&str] = if cfg!(debug_assertions) {
+        &["debug", "release"]
+    } else {
+        &["release", "debug"]
+    };
+    let mut roots: Vec<PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        roots.push(cwd);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            roots.push(parent.to_path_buf());
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut found = Vec::new();
+    for root in roots {
+        for ancestor in root.ancestors().take(8) {
+            for profile in profiles {
+                let candidate = ancestor
+                    .join("target")
+                    .join(profile)
+                    .join(format!("hive{suffix}"));
+                if candidate.is_file() && seen.insert(candidate.clone()) {
+                    found.push(candidate);
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Resolve the local `hive` binary: explicit `HIVE_BIN`, then a workspace build next to the
+/// desktop app/current directory (`target/debug|release/hive`), then `hive` on PATH.
+fn resolve_hive_bin() -> PathBuf {
+    if let Ok(explicit) = std::env::var("HIVE_BIN") {
+        let trimmed = explicit.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    local_hive_candidates()
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| PathBuf::from("hive"))
+}
+
 fn run_hive(args: &[String], stdin_data: Option<&str>) -> Result<String, String> {
     validate_args(args)?;
-    let bin = std::env::var("HIVE_BIN").unwrap_or_else(|_| "hive".to_string());
+    let bin = resolve_hive_bin();
+    let bin_display = bin.display().to_string();
     let mut cmd = Command::new(&bin);
     cmd.args(args);
     if stdin_data.is_some() {
@@ -26,9 +78,11 @@ fn run_hive(args: &[String], stdin_data: Option<&str>) -> Result<String, String>
         cmd.stdin(Stdio::null());
     }
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("failed to start {bin}: {e}. Install the hive CLI or set HIVE_BIN."))?;
+    let mut child = cmd.spawn().map_err(|e| {
+        format!(
+            "failed to start {bin_display}: {e}. Build local hive (cargo build -p hive-cli), install it, or set HIVE_BIN."
+        )
+    })?;
     if let Some(data) = stdin_data {
         if let Some(mut stdin) = child.stdin.take() {
             stdin
@@ -38,7 +92,7 @@ fn run_hive(args: &[String], stdin_data: Option<&str>) -> Result<String, String>
     }
     let output = child
         .wait_with_output()
-        .map_err(|e| format!("failed to wait for {bin}: {e}"))?;
+        .map_err(|e| format!("failed to wait for {bin_display}: {e}"))?;
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).to_string())
     } else {
@@ -64,7 +118,7 @@ fn validate_slug(label: &str, value: &str) -> Result<(), String> {
 }
 
 /// Run the local `hive` binary with explicit arguments (used by the UI's Tauri bridge).
-/// The binary path can be overridden with the `HIVE_BIN` environment variable.
+/// Resolution order: `HIVE_BIN`, workspace `target/{debug,release}/hive`, then `hive` on PATH.
 #[tauri::command]
 fn hive_cli(args: Vec<String>) -> Result<String, String> {
     run_hive(&args, None)
@@ -117,9 +171,9 @@ fn hive_open_url(url: String) -> Result<(), String> {
     let trimmed = url.trim();
     if !trimmed.starts_with("https://")
         || trimmed.len() > 2048
-        || trimmed
-            .chars()
-            .any(|c| c.is_control() || c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '`'))
+        || trimmed.chars().any(|c| {
+            c.is_control() || c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '`')
+        })
     {
         return Err("only plain https URLs can be opened".into());
     }

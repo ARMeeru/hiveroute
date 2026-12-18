@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HiveBridge, ProviderCatalogEntryUi, ProviderModeUi } from './types';
+  import { isTauriRuntime } from './bridge';
 
   export let providers: ProviderCatalogEntryUi[] = [];
   export let bridge: HiveBridge;
@@ -108,6 +109,7 @@
   {/if}
   {#if providers.length === 0}
     <p class="muted">{tr('providersEmpty')}</p>
+    <div class="info-banner">{isTauriRuntime() ? tr('providersLoadHint') : tr('providersBrowserHint')}</div>
   {:else}
     {#each providers as provider (provider.id)}
       <article class="provider-card" aria-label={provider.name}>
@@ -143,12 +145,24 @@
             {#if mode.notes}
               <div class="thread-meta">{tr('providerNotes')}: {mode.notes}</div>
             {/if}
+            {#if mode.loginCommand}
+              <div class="rule-item mono">
+                {tr('providerLoginCommand')}: {mode.loginCommand}
+                <button class="btn ghost small" onclick={() => copyCommand(mode.loginCommand, `${key}:login`)}>{copiedKey === `${key}:login` ? tr('providerCopied') : tr('providerCopy')}</button>
+              </div>
+            {/if}
+            {#if mode.installCommand}
+              <div class="rule-item mono">
+                {tr('providerInstallCommand')}: {mode.installCommand}
+                <button class="btn ghost small" onclick={() => copyCommand(mode.installCommand, `${key}:install`)}>{copiedKey === `${key}:install` ? tr('providerCopied') : tr('providerCopy')}</button>
+              </div>
+            {/if}
             {#if mode.connectable}
               <div class="view-actions">
-                {#if mode.connected}
-                  <button class="btn small danger" disabled={busyKey === key} onclick={() => disconnect(provider, mode)}>{tr('providerDisconnect')}</button>
-                {:else if needsSecret(mode)}
-                  {#if secretModeKey === key}
+                {#if needsSecret(mode)}
+                  {#if mode.connected}
+                    <button class="btn small danger" disabled={busyKey === key} onclick={() => disconnect(provider, mode)}>{tr('providerDisconnect')}</button>
+                  {:else if secretModeKey === key}
                     <input
                       class="input"
                       type="password"
@@ -161,28 +175,13 @@
                   {:else}
                     <button class="btn small" onclick={() => startKey(provider, mode)}>{tr('providerAddKey')}</button>
                   {/if}
-                {:else}
+                {:else if !mode.connected}
                   <button class="btn small" disabled={busyKey === key} onclick={() => connect(provider, mode)}>{tr('providerConnect')}</button>
                 {/if}
               </div>
             {:else}
               <div class="provider-guided">
                 <span class="pill">{tr('providerGuided')}</span>
-                {#if mode.loginCommand}
-                  <div class="rule-item mono">
-                    {tr('providerLoginCommand')}: {mode.loginCommand}
-                    <button class="btn ghost small" onclick={() => copyCommand(mode.loginCommand, `${key}:login`)}>{copiedKey === `${key}:login` ? tr('providerCopied') : tr('providerCopy')}</button>
-                  </div>
-                {/if}
-                {#if mode.installCommand}
-                  <div class="rule-item mono">
-                    {tr('providerInstallCommand')}: {mode.installCommand}
-                    <button class="btn ghost small" onclick={() => copyCommand(mode.installCommand, `${key}:install`)}>{copiedKey === `${key}:install` ? tr('providerCopied') : tr('providerCopy')}</button>
-                  </div>
-                {/if}
-                {#if mode.docsUrl || mode.installUrl}
-                  <button class="btn small" onclick={() => openUrl(mode.docsUrl ?? mode.installUrl)}>{tr('providerOpenDocs')}</button>
-                {/if}
               </div>
             {/if}
           </div>

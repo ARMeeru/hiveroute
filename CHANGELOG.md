@@ -24,7 +24,10 @@ All notable changes to HiveRoute are documented here. The format follows
   JSON) providers, connected API-provider auto-registration, and desktop provider management.
 - **Desktop uses real data**: removed demo tasks/stats/decisions/approvals/doctor fixtures from
   the production UI; the snapshot now comes from `hive ui snapshot --json` plus live
-  doctor/providers catalog. Test fixtures moved to test-only modules.
+  doctor/providers catalog. Test fixtures moved to test-only modules. Added a dedicated
+  **Providers** top-level desktop view with copyable CLI login/install commands on every mode
+  (including OpenCode), a highlighted masked API-key flow, and browser-preview/empty-catalog
+  hints; Settings keeps the panel and onboarding links to it.
 - **GitHub integration**: `hive suggest [--open]` opens the feature-request form;
   `hive update --check/--install` checks GitHub Releases, verifies SHA-256 checksums, extracts the
   platform asset and replaces the binary. Desktop Settings exposes update check/install and
@@ -42,6 +45,14 @@ All notable changes to HiveRoute are documented here. The format follows
   since the previous snapshot; `NO_COLOR`/`HIVE_PLAIN` disable colour/animations (automatic when
   piped or in CI) while `--json` output is unchanged. `hive tui` has a refreshed layout with
   animated status, task progress bars, limit gauges with thresholds, and `1-4`/`h`/`l` keys.
+
+### Fixed
+
+- **Desktop provider catalog discovery**: the Tauri shell now resolves the local CLI from
+  `HIVE_BIN`, then workspace `target/debug/hive.exe` / `target/release/hive.exe`, then `hive` on
+  PATH (previously only PATH worked, so `pnpm tauri dev` showed an empty provider catalog unless
+  `HIVE_BIN` was set). Catalog load errors are surfaced in the Providers view instead of being
+  swallowed.
 
 ## [0.1.0] - 2026-12-18
 

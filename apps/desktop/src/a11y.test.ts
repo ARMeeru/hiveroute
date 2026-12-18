@@ -35,7 +35,7 @@ describe('accessibility (axe)', () => {
   it('statistics, decisions, diagnostics and settings views are accessible', async () => {
     render(App);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Swarm Board' })).toBeInTheDocument());
-    for (const view of ['Statistics', 'Router decisions', 'Diagnostics', 'Settings']) {
+    for (const view of ['Statistics', 'Router decisions', 'Diagnostics', 'Providers', 'Settings']) {
       await fireEvent.click(screen.getByRole('button', { name: view }));
       await waitFor(() => expect(screen.getByRole('heading', { name: view })).toBeInTheDocument());
       const violations = await runAxe();

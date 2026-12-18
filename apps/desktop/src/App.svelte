@@ -23,7 +23,7 @@
     UiTaskStatus,
   } from './lib/types';
 
-  type ViewName = 'workspace' | 'onboarding' | 'stats' | 'decisions' | 'diagnostics' | 'settings';
+  type ViewName = 'workspace' | 'onboarding' | 'stats' | 'decisions' | 'diagnostics' | 'providers' | 'settings';
   type RightTab = 'diff' | 'approvals' | 'router' | 'context' | 'memory' | 'artifacts';
   type BoardView = 'cards' | 'dag' | 'list' | 'timeline';
 
@@ -192,7 +192,7 @@
       showOnboarding = true;
       view = 'onboarding';
       if (params.get('step')) onboardingStep = Math.max(0, Math.min(4, Number(params.get('step')) || 0));
-    } else if (qView === 'stats' || qView === 'decisions' || qView === 'diagnostics' || qView === 'settings' || qView === 'workspace') {
+    } else if (qView === 'stats' || qView === 'decisions' || qView === 'diagnostics' || qView === 'providers' || qView === 'settings' || qView === 'workspace') {
       view = qView;
       if (qView === 'settings') settingsDraft = JSON.parse(JSON.stringify(snap.settings));
     }
@@ -510,6 +510,7 @@
       { id: 'stats', label: tr('cmdStats'), hint: '', run: () => openView('stats') },
       { id: 'decisions', label: tr('cmdDecisions'), hint: '', run: () => openView('decisions') },
       { id: 'diagnostics', label: tr('cmdDiagnostics'), hint: '', run: () => openView('diagnostics') },
+      { id: 'providers', label: tr('cmdProviders'), hint: '', run: () => openView('providers') },
       { id: 'settings', label: tr('cmdSettings'), hint: '', run: () => openView('settings') },
       { id: 'theme', label: tr('cmdLight'), hint: '', run: () => { cycleTheme(); } },
       { id: 'lang', label: tr('cmdLanguage'), hint: '', run: () => { toggleLanguage(); } },
@@ -615,8 +616,8 @@
     await bridge.refreshProviders?.();
   }
   function openProvidersSettings() {
-    openView('settings');
-    setTimeout(() => document.getElementById('settings-providers')?.scrollIntoView({ block: 'start' }), 0);
+    openView('providers');
+    void bridge.refreshProviders?.();
   }
 </script>
 
@@ -636,6 +637,7 @@
       <button class="btn ghost small" class:active={view === 'stats'} onclick={() => openView('stats')}>{tr('navStats')}</button>
       <button class="btn ghost small" class:active={view === 'decisions'} onclick={() => openView('decisions')}>{tr('navDecisions')}</button>
       <button class="btn ghost small" class:active={view === 'diagnostics'} onclick={() => openView('diagnostics')}>{tr('navDiagnostics')}</button>
+      <button class="btn ghost small" class:active={view === 'providers'} onclick={() => openView('providers')}>{tr('navProviders')}</button>
       <button class="btn ghost small" class:active={view === 'settings'} onclick={() => openView('settings')}>{tr('navSettings')}</button>
     </nav>
     <span class="topbar-spacer"></span>
@@ -1275,6 +1277,16 @@
           </div>
           <div style="margin-top:10px">
             <GitHubUpdates bridge={bridge} tr={tr} update={snap.update} currentVersion={snap.doctor.versions.hive} />
+          </div>
+        {:else if view === 'providers'}
+          <div class="view-head">
+            <div>
+              <h1>{tr('providersTitle')}</h1>
+              <p>{tr('providersSubtitle')}</p>
+            </div>
+          </div>
+          <div class="settings-grid">
+            <ProvidersPanel providers={snap.providers} {bridge} {tr} allowPaidApi={settingsDraft.allowPaidApi} />
           </div>
         {:else if view === 'settings'}
           <div class="view-head">

@@ -292,6 +292,29 @@ describe('Providers and updates', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument());
   }
 
+  it('opens the dedicated Providers view and shows OpenCode CLI/API instructions', async () => {
+    await renderApp();
+    const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
+    await fireEvent.click(within(nav).getByRole('button', { name: 'Providers' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Providers' })).toBeInTheDocument());
+    const card = screen.getByRole('article', { name: 'OpenCode' });
+    expect(within(card).getByText('OpenCode CLI')).toBeInTheDocument();
+    expect(within(card).getByText('OpenCode inference API')).toBeInTheDocument();
+    expect(within(card).getByText(/opencode auth login/)).toBeInTheDocument();
+    expect(within(card).getByText(/provider\.opencode\.api_key|OpenCode Zen\/Console/)).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Open docs' })).toBeInTheDocument();
+  });
+
+  it('explains how to load the catalog when the browser preview has no hive core', async () => {
+    setBridgeForTests(new MockBridge());
+    await renderApp();
+    const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
+    await fireEvent.click(within(nav).getByRole('button', { name: 'Providers' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Providers' })).toBeInTheDocument());
+    expect(screen.getByText(/Browser preview cannot run the local hive core/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh providers' })).toBeInTheDocument();
+  });
+
   it('lists the provider catalog and connects / disconnects an API key', async () => {
     await openSettings();
     expect(screen.getByText('OpenAI-compatible API')).toBeInTheDocument();

@@ -16,9 +16,9 @@ done, what was actually measured, and what is deliberately / honestly not done.
 | `cargo clippy --workspace --all-targets -- -D warnings` | **pass** — 0 warnings |
 | `cargo fmt --all -- --check` | **pass** — 0 diffs |
 | `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` | **pass** (Tauri 2.13 shell compiles; full bundle/installer not built) |
-| `pnpm test` (apps/desktop) | **pass** — **42** tests in 5 files (format, theme/i18n, bridge, App integration, 3 axe accessibility suites) |
+| `pnpm test` (apps/desktop) | **pass** — **44** tests in 5 files (format, theme/i18n, bridge, App integration incl. dedicated Providers view, 3 axe accessibility suites) |
 | `pnpm run check` (apps/desktop) | **pass** — svelte-check 0 errors, 0 warnings |
-| `pnpm build` (apps/desktop) | **pass** — 126 modules, JS 253.90 kB (gzip 79.86 kB), CSS 25.20 kB (gzip 5.48 kB) |
+| `pnpm build` (apps/desktop) | **pass** — 126 modules, JS 256.77 kB (gzip 80.59 kB), CSS 25.20 kB (gzip 5.48 kB) |
 | `hive eval` | 68/68 labeled tasks classified; see `hive eval --json` for per-trap metrics |
 | UX screenshots | 10 PNGs captured from the built frontend via headless Chrome (dark/light, EN/RU, 390px, errors, stats, diagnostics, settings) |
 | Real provider live calls | OpenCode CLI smoke-checked manually (`opencode models`, one low-effort free-pool call) during research; **not** part of CI. Codex live mode not exercised in tests (fake App Server only). |
@@ -36,7 +36,7 @@ done, what was actually measured, and what is deliberately / honestly not done.
 | 5 Swarm: DAG, worktrees, claims, merge queue, fallback, queue | done | `crates/core/src/swarm/*`, recipes, persistent resumable engine, tests incl. merge rollback/conflicts. |
 | 6 Security policies, secrets, audit, injection defense | done | `crates/security` (75 tests), audit chain, secret masking, trust wrapper, approval risk. |
 | 7 CLI/TUI + snapshots | done (except daemon CLI) | `crates/cli` commands, JSON/CI modes, exit codes, insta snapshot, styled panels/spinners/limit bars, `limits --watch`, human output EN/RU (`--lang ru`, `HIVE_LANG=ru`, `[ui] language`). Bare `hive` opens the interactive OpenCode-style workspace (`workspace.rs`: streaming chat, composer/editor, slash-command palette, runtime model picker, provider manager with CLI/API modes, session resume with history context, approvals/cancel, sidebar, updates/suggestions/init); non-TTY bare `hive` prints help. `hive tui` remains the legacy swarm dashboard (ratatui). Loopback WebSocket server is library-level and tested; **no `hive daemon` subcommand** ships in v0.1.0. |
-| 8 Desktop UI (Tauri + Svelte) | done (shell checked) | Full Svelte UI fed from the real CLI snapshot (`hive ui snapshot --json` + doctor/providers catalog) through `TauriBridge`, empty production defaults (demo data only in `src/test/fixtures.ts`), provider management and GitHub update/suggestion controls; Tauri 2 shell + CSP + minimal capability + icons; `cargo check` passes. Installer/signing gap. |
+| 8 Desktop UI (Tauri + Svelte) | done (shell checked) | Full Svelte UI fed from the real CLI snapshot (`hive ui snapshot --json` + doctor/providers catalog) through `TauriBridge`, empty production defaults (demo data only in `src/test/fixtures.ts`), dedicated **Providers** top-level view + Settings panel (CLI/API modes, copyable login/install commands, masked API-key connect/disconnect, browser-preview hint), GitHub update/suggestion controls; Tauri 2 shell resolves workspace `target/debug|release/hive` before PATH and surfaces catalog errors; `cargo check` passes. Installer/signing gap. |
 | 9 Other providers, discovery, onboarding, local models, MCP/hooks | done with gaps (see below) | Codex, OpenCode CLI, Claude Code CLI, Antigravity CLI (`agy`), Anthropic Messages API, OpenAI-compatible/local HTTP, ACP, plus catalog/connect for API modes (OpenCode Inference, Gemini API, OpenAI, OpenRouter) and guided entries for Grok Build ACP, Kiro, Pi, Muse Code, fx and ACP Registry (`docs/PROVIDERS.md`); discovery; MCP registry; hooks; repo-index. Gaps listed below. |
 | 10 Packaging, CI, docs, release | done | CI/release workflows, deny/gitleaks configs, Dependabot, READMEs, CHANGELOG, PROGRESS; GitHub feature suggestions (`hive suggest`) and release update checker/self-updater (`hive update --check/--install`); tag/release cut at v0.1.0 and follow-up changes on `main`. |
 
@@ -158,11 +158,11 @@ done, what was actually measured, and what is deliberately / honestly not done.
 ## Measured numbers
 
 - Rust tests: 340 passing across 37 test binaries.
-- Frontend tests: 42 passing (5 files, including axe checks with contrast disabled in jsdom);
+- Frontend tests: 44 passing (5 files, including axe checks with contrast disabled in jsdom);
   build output as above.
 - `hive eval`: classifier eval set 68 tasks / 9 traps (see `hive eval --json` for exact
   precision/recall and trap counts at runtime).
-- Desktop bundle (Vite, minified): JS 238.44 kB / 75.55 kB gzip; CSS 24.79 kB / 5.40 kB gzip.
+- Desktop bundle (Vite, minified): JS 256.77 kB / 80.59 kB gzip; CSS 25.20 kB / 5.48 kB gzip.
 
 ## Next step
 

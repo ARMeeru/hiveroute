@@ -151,16 +151,26 @@ separated ids) if you want it in the automatic catalog. Antigravity uses `agy mo
 cd apps/desktop
 pnpm install
 pnpm dev                  # browser preview against the built-in mock bridge
-pnpm test                 # 42 Vitest + axe tests
+pnpm test                 # 44 Vitest + axe tests
 pnpm run check            # svelte-check
 pnpm build                # static frontend bundle
 pnpm tauri dev            # native shell (requires Tauri prerequisites)
 pnpm tauri build          # desktop installers (not run in CI for v0.1.0)
 ```
 
-The Tauri shell only exposes one narrow command, `hive_cli(args)`, which runs the local `hive`
-binary (override with `HIVE_BIN`). No shell/filesystem/network plugin is granted to the webview;
-CSP is locked to self/IPC/loopback.
+Provider management lives in the desktop **Providers** tab (also available under Settings → Providers
+and as a button in the onboarding wizard). OpenCode has two modes there: **OpenCode CLI** shows
+`npm install -g @opencode/cli` and `opencode auth login` and its Connect button verifies the CLI;
+**OpenCode inference API** asks for an API key in a masked field and stores it in the OS credential
+store. The browser preview (`pnpm dev`) cannot run the local core and shows a hint instead of the
+catalog — use `pnpm tauri dev` (or `hive tui`/`hive`) for live provider management. Build the CLI
+first (`cargo build -p hive-cli`) or set `HIVE_BIN`; the Tauri shell automatically finds
+`target/debug/hive.exe` (or `target/release/hive.exe`) in the repository before falling back to
+`hive` on PATH.
+
+The Tauri shell only exposes a narrow command bridge (`hive_cli`, provider connect/disconnect,
+`hive_open_url`), which runs the local `hive` binary. No shell/filesystem/network plugin is granted
+to the webview; CSP is locked to self/IPC/loopback.
 
 More screenshots (dark/light, en/ru, 390px narrow, onboarding error, empty board, stats,
 diagnostics, settings) are in [`docs/ux/screenshots/`](docs/ux/screenshots/) and clickable UX

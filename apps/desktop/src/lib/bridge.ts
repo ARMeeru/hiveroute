@@ -736,13 +736,17 @@ export class MockBridge implements HiveBridge {
 
 /** Desktop shell bridge: talks to the real hive core through Tauri invoke. */
 export class TauriBridge extends MockBridge {
+  private lastCliError: string | null = null;
+
   private async invokeCli(args: string[]): Promise<any | null> {
     if (typeof window === 'undefined' || !(window as any).__TAURI_INTERNALS__) return null;
     try {
       const { invoke } = await import('@tauri-apps/api/core');
       const out = await invoke<string>('hive_cli', { args });
+      this.lastCliError = null;
       return out ? JSON.parse(out) : null;
-    } catch {
+    } catch (err) {
+      this.lastCliError = err instanceof Error ? err.message : String(err);
       return null;
     }
   }
@@ -810,6 +814,12 @@ export class TauriBridge extends MockBridge {
     if (Array.isArray(catalog)) {
       this.snapshot.providers = catalog as ProviderCatalogEntryUi[];
       changed = true;
+    } else if (this.lastCliError) {
+      const message = `hive core unavailable: ${this.lastCliError}`;
+      if (this.snapshot.notifications[0]?.message !== message) {
+        this.notify(message, 'error');
+        this.emit();
+      }
     }
     if (changed) this.emit();
   }
@@ -825,8 +835,10 @@ export class TauriBridge extends MockBridge {
       this.snapshot.providers = catalog as ProviderCatalogEntryUi[];
       this.emit();
     } else {
-      this.notify('Could not load provider catalog from hive core', 'error');
+      const message = this.lastCliError ? `Could not load provider catalog: ${this.lastCliError}` : 'Could not load provider catalog from hive core (build hive or set HIVE_BIN).';
+      this.notify(message, 'error');
       this.emit();
+      throw new Error(message);
     }
   }
 

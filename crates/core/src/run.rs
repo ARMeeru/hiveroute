@@ -7,7 +7,7 @@ use crate::models::{FinishTurn, NewTask, NewTurn, Task, Thread, Turn};
 use crate::registry::ProviderRegistry;
 use crate::routing::{
     build_candidates, classify_with_config, collect_provider_snapshots, latest_limits,
-    record_snapshots_usage, RouteQuery,
+    record_snapshots_usage, retain_enabled_models, RouteQuery,
 };
 use crate::store::Store;
 use crate::verify::{
@@ -27,7 +27,7 @@ use hive_security::{
     mask_text, ApprovalSession, CommandContext, CommandPolicy, PolicyAction, RiskLevel,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -1464,8 +1464,15 @@ pub fn run_task_with_observer(
 
     loop {
         // Fresh catalog pass each escalation attempt.
-        let snapshots = collect_provider_snapshots(registry);
+        let mut snapshots = collect_provider_snapshots(registry);
         record_snapshots_usage(store, &snapshots, None, Some(&task.id))?;
+        // User-disabled models never become candidates, so they cannot be auto-routed,
+        // pinned or used as a fallback step.
+        let disabled: HashSet<(String, String)> =
+            store.list_disabled_models()?.into_iter().collect();
+        for snap in &mut snapshots {
+            retain_enabled_models(snap, &disabled);
+        }
         let stats = store.model_stats()?;
         let mut candidates = Vec::new();
         for snap in &snapshots {

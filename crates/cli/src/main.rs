@@ -3,6 +3,7 @@
 mod i18n;
 mod present;
 mod provider_catalog;
+mod provider_models;
 mod suggest;
 mod tui;
 mod ui;
@@ -291,10 +292,29 @@ enum Command {
     },
 }
 
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ModelToggle {
+    Enable,
+    Disable,
+}
+
 #[derive(Subcommand, Debug)]
 enum ProvidersAction {
     /// Show the full provider catalog (CLI/official-login and API modes)
     Catalog,
+    /// List each provider's runtime model pool with enabled/disabled state
+    Models {
+        /// Limit output to one runtime provider id (e.g. codex, opencode, local:ollama)
+        #[arg(long)]
+        provider: Option<String>,
+    },
+    /// Enable or disable one provider model for routing and model pickers
+    Model {
+        provider: String,
+        model: String,
+        #[arg(value_enum)]
+        action: ModelToggle,
+    },
     /// Enable/verify a provider mode. API keys are read from stdin, never argv.
     Connect {
         provider: String,
@@ -757,6 +777,23 @@ fn build_registry(
     selector: &str,
     config: &AppConfig,
 ) -> CliResult<(ProviderRegistry, Option<String>)> {
+    build_registry_with(selector, config, true)
+}
+
+/// Like [`build_registry`] but tolerates an empty `auto` registry, for read-only listing
+/// commands that must report "no providers" instead of failing.
+fn build_registry_lenient(
+    selector: &str,
+    config: &AppConfig,
+) -> CliResult<(ProviderRegistry, Option<String>)> {
+    build_registry_with(selector, config, false)
+}
+
+fn build_registry_with(
+    selector: &str,
+    config: &AppConfig,
+    require_any: bool,
+) -> CliResult<(ProviderRegistry, Option<String>)> {
     let mut reg = ProviderRegistry::new();
     let register_codex = |reg: &mut ProviderRegistry| -> CliResult<()> {
         let detection = discovery::detect_codex();
@@ -850,7 +887,7 @@ fn build_registry(
             count += register_discovered_local(&mut reg, config)?;
             count += register_cli_agents(&mut reg, config)?;
             count += register_connected_api_providers(&mut reg, config)?;
-            if count == 0 {
+            if count == 0 && require_any {
                 return Err(CliError::env(if i18n::is_ru() {
                     format!(
                         "Не найден доступный провайдер ({}). Используйте `--provider fake` для офлайн-демо или настройте [providers.openai_compat] / локальную конечную точку.",
@@ -1664,6 +1701,12 @@ fn cmd_providers(action: Option<ProvidersAction>, json_out: bool) -> CliResult<i
             }
             Ok(EXIT_OK)
         }
+        Some(ProvidersAction::Models { provider }) => cmd_providers_models(provider, json_out),
+        Some(ProvidersAction::Model {
+            provider,
+            model,
+            action,
+        }) => cmd_providers_model(&provider, &model, action, json_out),
         Some(ProvidersAction::Connect {
             provider,
             mode,
@@ -1673,6 +1716,66 @@ fn cmd_providers(action: Option<ProvidersAction>, json_out: bool) -> CliResult<i
             cmd_provider_disconnect(&provider, &mode, json_out)
         }
     }
+}
+
+/// `hive providers models [--provider P] [--json]`: runtime model pool with enabled state.
+/// Listing failures are reported per provider as a soft `error` field and exit 0.
+fn cmd_providers_models(provider: Option<String>, json_out: bool) -> CliResult<i32> {
+    let config = load_config_for(None)?;
+    let store = Store::open(config.db_path())?;
+    let disabled = provider_models::disabled_models(&store)?;
+    let (registry, _pin) = build_registry_lenient("auto", &config)?;
+    match provider {
+        Some(provider) => {
+            let result = provider_models::provider_models(&registry, &provider, &disabled);
+            if json_out {
+                println!("{}", serde_json::to_string(&result)?);
+            } else {
+                provider_models::present_provider_models(&result);
+            }
+        }
+        None => {
+            let result = provider_models::all_provider_models(&registry, &disabled);
+            if json_out {
+                println!("{}", serde_json::to_string(&result)?);
+            } else {
+                provider_models::present_all_provider_models(&result);
+            }
+        }
+    }
+    Ok(EXIT_OK)
+}
+
+/// `hive providers model <provider> <model> enable|disable [--json]`: persist a preference.
+fn cmd_providers_model(
+    provider: &str,
+    model: &str,
+    action: ModelToggle,
+    json_out: bool,
+) -> CliResult<i32> {
+    let provider = provider.trim();
+    let model = model.trim();
+    if provider.is_empty() || model.is_empty() {
+        return Err(CliError::env(i18n::t(
+            "Provider and model must be non-empty.",
+            "Провайдер и модель не должны быть пустыми.",
+        )));
+    }
+    let enabled = matches!(action, ModelToggle::Enable);
+    let config = load_config_for(None)?;
+    let store = Store::open(config.db_path())?;
+    store.set_model_enabled(provider, model, enabled)?;
+    let result = provider_models::ModelToggleResult {
+        provider: provider.to_string(),
+        model: model.to_string(),
+        enabled,
+    };
+    if json_out {
+        println!("{}", serde_json::to_string(&result)?);
+    } else {
+        provider_models::present_toggle(&result);
+    }
+    Ok(EXIT_OK)
 }
 
 fn cmd_providers_list(json_out: bool) -> CliResult<i32> {

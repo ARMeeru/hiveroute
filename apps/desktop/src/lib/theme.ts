@@ -27,7 +27,7 @@ export function systemPrefersDark(): boolean {
   }
 }
 
-export const theme = writable<Theme>('dark');
+export const theme = writable<Theme>('light');
 export const prefersDark = writable<boolean>(true);
 export const resolvedTheme = derived([theme, prefersDark], ([$theme, $prefersDark]) => resolveTheme($theme, $prefersDark));
 
@@ -47,5 +47,5 @@ export function loadTheme(): Theme {
   } catch {
     /* ignore */
   }
-  return 'dark';
+  return 'light';
 }

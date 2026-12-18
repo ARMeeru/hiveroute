@@ -227,3 +227,72 @@ describe('MockBridge', () => {
   });
 });
 
+describe('MockBridge model pool', () => {
+  let bridge: MockBridge;
+  afterEach(() => bridge?.dispose());
+
+  it('lists deterministic fast/deep models for a provider with correct types', async () => {
+    bridge = new MockBridge();
+    const result = await bridge.listProviderModels('opencode');
+    expect(result.provider).toBe('opencode');
+    expect(result.error).toBeNull();
+    expect(result.models.map((m) => m.id)).toEqual(['opencode-fast', 'opencode-deep']);
+    expect(result.models.map((m) => m.displayName)).toEqual(['Fast', 'Deep']);
+    expect(result.models.every((m) => m.provider === 'opencode')).toBe(true);
+    expect(result.models.every((m) => m.enabled)).toBe(true);
+
+    const [fast, deep] = result.models;
+    expect(fast).toMatchObject({
+      defaultEffort: 'low',
+      supportedEfforts: ['low', 'medium'],
+      contextWindow: 128000,
+      supportsTools: true,
+      supportsVision: false,
+      costClass: 'subscription',
+    });
+    expect(deep).toMatchObject({
+      defaultEffort: 'medium',
+      supportedEfforts: ['low', 'medium', 'high'],
+      contextWindow: 200000,
+      supportsTools: true,
+      supportsVision: true,
+      costClass: 'subscription',
+    });
+    expect(typeof fast.id).toBe('string');
+    expect(typeof fast.contextWindow).toBe('number');
+    expect(typeof fast.supportsTools).toBe('boolean');
+    expect(typeof fast.supportsVision).toBe('boolean');
+    expect(Array.isArray(fast.supportedEfforts)).toBe(true);
+
+    // Returned models are copies: mutating them must not touch the internal catalog.
+    result.models[0].enabled = false;
+    expect((await bridge.listProviderModels('opencode')).models[0].enabled).toBe(true);
+  });
+
+  it('toggles a single model, reflects it on the next list, and re-enables it', async () => {
+    bridge = new MockBridge();
+    const toggled = await bridge.setModelEnabled('opencode', 'opencode-fast', false);
+    expect(toggled).toEqual({ provider: 'opencode', model: 'opencode-fast', enabled: false });
+    let models = (await bridge.listProviderModels('opencode')).models;
+    expect(models.find((m) => m.id === 'opencode-fast')!.enabled).toBe(false);
+    expect(models.find((m) => m.id === 'opencode-deep')!.enabled).toBe(true);
+
+    const reenabled = await bridge.setModelEnabled('opencode', 'opencode-fast', true);
+    expect(reenabled.enabled).toBe(true);
+    models = (await bridge.listProviderModels('opencode')).models;
+    expect(models.find((m) => m.id === 'opencode-fast')!.enabled).toBe(true);
+  });
+
+  it('rejects unknown models, reports an empty provider id, and keeps the production snapshot empty', async () => {
+    bridge = new MockBridge();
+    await expect(bridge.setModelEnabled('opencode', 'nope', true)).rejects.toThrow('Unknown model nope for opencode');
+
+    const empty = await bridge.listProviderModels('');
+    expect(empty).toEqual({ provider: '', models: [], error: 'Provider id is empty.' });
+
+    // Lazily generated model pools must not leak demo providers into the snapshot.
+    await bridge.listProviderModels('opencode');
+    expect(bridge.getSnapshot().providers).toEqual([]);
+  });
+});
+

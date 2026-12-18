@@ -134,6 +134,11 @@ workspace — no separate commands needed to start:
 - `hive providers connect <id> --mode cli` verifies the installed CLI and shows the official
   login command; `--mode api --key-stdin` stores an API key in the OS credential store (never in
   argv/config). `hive providers disconnect` removes it.
+- `hive providers models [--provider <id>] [--json]` lists each provider's runtime model pool
+  with effort, context window, tools/vision support, cost class and enabled state;
+  `hive providers model <provider> <model> enable|disable [--json]` toggles a model. Disabled
+  models are hidden from the `/model` picker and excluded from auto, pinned and fallback routing
+  (preferences persist in SQLite).
 - `hive suggest [--open] [--json]` prints/opens the GitHub feature-request form.
 - `hive update --check [--json]` checks GitHub Releases; `hive update --install [--json]`
   downloads the platform archive, verifies `SHA256SUMS.txt` and replaces the running binary.
@@ -151,7 +156,7 @@ separated ids) if you want it in the automatic catalog. Antigravity uses `agy mo
 cd apps/desktop
 pnpm install
 pnpm dev                  # browser preview against the built-in mock bridge
-pnpm test                 # 44 Vitest + axe tests
+pnpm test                 # 55 Vitest + axe tests
 pnpm run check            # svelte-check
 pnpm build                # static frontend bundle
 pnpm tauri dev            # native shell (requires Tauri prerequisites)
@@ -159,7 +164,9 @@ pnpm tauri build          # desktop installers (not run in CI for v0.1.0)
 ```
 
 Provider management lives in the desktop **Providers** tab (also available under Settings → Providers
-and as a button in the onboarding wizard). OpenCode has two modes there: **OpenCode CLI** shows
+and as a button in the onboarding wizard). Each provider/mode has a **model pool** panel: check
+the runtime models, filter the list, and enable or disable models individually or in bulk (the
+same preferences the CLI manages). OpenCode has two modes there: **OpenCode CLI** shows
 `npm install -g @opencode/cli` and `opencode auth login` and its Connect button verifies the CLI;
 **OpenCode inference API** asks for an API key in a masked field and stores it in the OS credential
 store. The browser preview (`pnpm dev`) cannot run the local core and shows a hint instead of the
@@ -167,6 +174,10 @@ catalog — use `pnpm tauri dev` (or `hive tui`/`hive`) for live provider manage
 first (`cargo build -p hive-cli`) or set `HIVE_BIN`; the Tauri shell automatically finds
 `target/debug/hive.exe` (or `target/release/hive.exe`) in the repository before falling back to
 `hive` on PATH.
+
+The desktop UI starts in **light** theme (dark and system remain selectable and saved
+preferences win) with a larger, more readable type scale. In Tauri dev, Vite ignores the Rust
+`src-tauri` target directory so Windows rebuilds no longer lock the dev server.
 
 The Tauri shell only exposes a narrow command bridge (`hive_cli`, provider connect/disconnect,
 `hive_open_url`), which runs the local `hive` binary. No shell/filesystem/network plugin is granted
@@ -183,11 +194,11 @@ mockups live in [`docs/ux/index.html`](docs/ux/index.html).
 | Router (`crates/router`) | Pure deterministic policy over tiers/capabilities; limit pressure from 300/10080-minute windows; soft reserve cap + doubled cost pressure; critical fallback flag; hard stop; hysteresis; seeded bounded exploration; full trace. |
 | Classifier (`crates/classifier`) | Rule classifier with 68-task labeled eval set and 9 traps; optional local-LLM classifier with timeout/JSON validation; `hive eval`. |
 | Providers (`crates/providers`) | Codex App Server (official login, explicit model/effort every turn, approvals, rate limits); OpenCode CLI; Claude Code CLI; ACP stdio client; OpenAI-compatible/local HTTP provider with SSE; fake provider; discovery incl. WSL. |
-| Core (`crates/core`) | SQLite WAL + FTS5, append-only migrations (v1–v3), swarm DAG scheduler/claims/worktrees/merge queue/blackboard/resume/stop, verification + escalation + rollback, queue, replay, stats, hooks, MCP registry, credential store abstraction, backup of pre-existing repo blobs, loopback WebSocket handshake/auth. |
+| Core (`crates/core`) | SQLite WAL + FTS5, append-only migrations (v1–v4, incl. provider model preferences), swarm DAG scheduler/claims/worktrees/merge queue/blackboard/resume/stop, verification + escalation + rollback, queue, replay, stats, hooks, MCP registry, credential store abstraction, backup of pre-existing repo blobs, loopback WebSocket handshake/auth. |
 | Security (`crates/security`) | Command/network policies, path containment, secret scanning/masking, prompt-trust wrapping, approval risk classification, hash-chained audit log. |
 | Repo index (`crates/repo-index`) | Instruction precedence (`.hive/instructions.md` > `AGENTS.md` > `CLAUDE.md`), `@file`/`@folder`/`@git`/`@url`/`@thread` mentions, incremental repo map, project memory. |
 | CLI/TUI (`crates/cli`) | `run`, `doctor`, `providers`, `limits`, `stats`, `eval`, `explain`, `queue`, `replay`, `thread`, `attach`, `swarm plan/run/status/stop/recipes`, `config export/import/path`, `mcp list/remove`, `protocol export/version`, `completions`, `tui`; JSON/CI modes; exit codes 0–4; ratatui dashboard. |
-| Desktop (`apps/desktop`) | Svelte 5 workspace with swarm cards/DAG/list/timeline, composer + plan preview, inspector (diff/approvals/terminal/router/context/memory/artifacts), statistics, router decisions with traces, diagnostics, settings, onboarding wizard, command palette, shortcuts, empty/error states, EN/RU, dark/light/system. |
+| Desktop (`apps/desktop`) | Svelte 5 workspace with swarm cards/DAG/list/timeline, composer + plan preview, inspector (diff/approvals/terminal/router/context/memory/artifacts), statistics, router decisions with traces, diagnostics, settings, onboarding wizard, command palette, shortcuts, empty/error states, EN/RU, light/dark/system (light default), Providers view with connections + model pool, larger type scale. |
 
 See [`docs/PROGRESS.md`](docs/PROGRESS.md) for known gaps (agentic tool loop for raw
 OpenAI-compatible endpoints, Codex multi-profile selection, local benchmark/DND enforcement,

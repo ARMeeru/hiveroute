@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HiveBridge, ProviderCatalogEntryUi, ProviderModeUi } from './types';
   import { isTauriRuntime } from './bridge';
+  import ModelPool from './ModelPool.svelte';
 
   export let providers: ProviderCatalogEntryUi[] = [];
   export let bridge: HiveBridge;
@@ -183,6 +184,9 @@
               <div class="provider-guided">
                 <span class="pill">{tr('providerGuided')}</span>
               </div>
+            {/if}
+            {#if mode.execution}
+              <ModelPool {bridge} {tr} providerId={mode.providerId} modeId={mode.id} modeLabel={mode.label} />
             {/if}
           </div>
         {/each}

@@ -25,14 +25,25 @@ describe('theme', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('persists theme selection and defaults to dark', () => {
+  it('persists theme selection and defaults to light', () => {
+    expect(loadTheme()).toBe('light');
+    setTheme('dark');
+    expect(get(theme)).toBe('dark');
     expect(loadTheme()).toBe('dark');
     setTheme('light');
     expect(get(theme)).toBe('light');
     expect(loadTheme()).toBe('light');
     setTheme('system');
+    expect(get(theme)).toBe('system');
     expect(loadTheme()).toBe('system');
     expect(typeof systemPrefersDark()).toBe('boolean');
+  });
+
+  it('ignores invalid saved themes and falls back to light', () => {
+    localStorage.setItem('hiveroute.theme', 'neon');
+    expect(loadTheme()).toBe('light');
+    localStorage.removeItem('hiveroute.theme');
+    expect(loadTheme()).toBe('light');
   });
 });
 

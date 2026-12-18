@@ -432,6 +432,59 @@ impl Store {
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
 
+    // ---- provider model preferences ----
+
+    /// Persist whether a provider model participates in routing and model pickers.
+    /// Rows are upserted; absent rows are treated as enabled.
+    pub fn set_model_enabled(
+        &self,
+        provider: &str,
+        model: &str,
+        enabled: bool,
+    ) -> Result<(), CoreError> {
+        let provider = provider.trim();
+        let model = model.trim();
+        if provider.is_empty() || model.is_empty() {
+            return Err(CoreError::Invalid(
+                "provider and model must be non-empty".into(),
+            ));
+        }
+        let conn = self.db.lock();
+        conn.execute(
+            "INSERT INTO provider_model_prefs(provider, model, enabled, updated_at)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(provider, model) DO UPDATE SET
+                 enabled = excluded.enabled,
+                 updated_at = excluded.updated_at",
+            params![provider, model, enabled as i64, crate::now()],
+        )?;
+        Ok(())
+    }
+
+    /// Every explicitly disabled `(provider, model)` pair, ordered deterministically.
+    pub fn list_disabled_models(&self) -> Result<Vec<(String, String)>, CoreError> {
+        let conn = self.db.lock();
+        let mut stmt = conn.prepare(
+            "SELECT provider, model FROM provider_model_prefs
+             WHERE enabled = 0 ORDER BY provider, model",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Whether a model is enabled. Unknown pairs default to enabled.
+    pub fn is_model_enabled(&self, provider: &str, model: &str) -> Result<bool, CoreError> {
+        let conn = self.db.lock();
+        let enabled: Option<i64> = conn
+            .query_row(
+                "SELECT enabled FROM provider_model_prefs WHERE provider = ?1 AND model = ?2",
+                params![provider.trim(), model.trim()],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(enabled.map(|v| v != 0).unwrap_or(true))
+    }
+
     // ---- usage samples ----
 
     pub fn record_usage_sample(

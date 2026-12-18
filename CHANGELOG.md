@@ -32,12 +32,25 @@ All notable changes to HiveRoute are documented here. The format follows
   `hive update --check/--install` checks GitHub Releases, verifies SHA-256 checksums, extracts the
   platform asset and replaces the binary. Desktop Settings exposes update check/install and
   suggestion buttons.
+- **Provider model pool management**: `hive providers models [--provider <id>] [--json]` lists
+  each provider's runtime models (effort, context, tools/vision, cost class, enabled state) and
+  `hive providers model <provider> <model> enable|disable [--json]` toggles them. Preferences are
+  stored in SQLite (append-only migration 0004, `provider_model_prefs`), disabled models are
+  omitted from the interactive `/model` picker and excluded from auto, pinned and fallback
+  routing, and the desktop Providers view gains a per-provider model pool with checkboxes,
+  enable/disable all, filtering and inline errors.
+- **GitHub updates in the desktop Providers view**: update check/install and feature-suggestion
+  controls now sit directly in the Providers view as well as Settings.
 - **Russian localization for the CLI/TUI**: `hive --lang ru` (or `HIVE_LANG=ru`, or
   `[ui] language = "ru"` in `hive.toml`) translates human-facing CLI and `hive tui` text to
   Russian. Precedence is flag > environment > config; English stays the default. JSON, CSV and
   protocol output are unchanged.
 
 ### Changed
+
+- **Light theme by default**: the desktop UI and the Rust `UiConfig` default now start in light
+  mode (saved dark/system preferences are still honored), and the desktop type scale is larger
+  (body 13px → 15px, every font size bumped by roughly 2px).
 
 - **CLI/TUI redesign**: human-facing CLI output now uses rounded panels, 256-colour status
   badges, progress bars, braille spinners during provider calls, reset countdowns and health
@@ -53,6 +66,9 @@ All notable changes to HiveRoute are documented here. The format follows
   PATH (previously only PATH worked, so `pnpm tauri dev` showed an empty provider catalog unless
   `HIVE_BIN` was set). Catalog load errors are surfaced in the Providers view instead of being
   swallowed.
+- **Windows Tauri dev Vite EBUSY**: `apps/desktop/vite.config.ts` ignores `**/src-tauri/**` in the
+  Vite watcher, so `pnpm tauri dev` no longer fails on locked `build_script_build.exe` files while
+  the Rust shell rebuilds.
 
 ## [0.1.0] - 2026-12-18
 

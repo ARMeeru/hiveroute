@@ -194,7 +194,7 @@ describe('App navigation, stats, decisions, diagnostics, settings', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Swarm Board' })).toBeInTheDocument());
 
     await fireEvent.click(screen.getByRole('button', { name: 'Theme' }));
-    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
 
     await fireEvent.click(within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('button', { name: 'Settings' }));
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
@@ -292,6 +292,74 @@ describe('Providers and updates', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument());
   }
 
+  async function openProvidersView() {
+    await renderApp();
+    const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
+    await fireEvent.click(within(nav).getByRole('button', { name: 'Providers' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Providers' })).toBeInTheDocument());
+  }
+
+  function openCodeCliMode(): HTMLElement {
+    const card = screen.getByRole('article', { name: 'OpenCode' });
+    return within(card).getByText('OpenCode CLI').closest('.provider-mode') as HTMLElement;
+  }
+
+  function modelRow(pool: HTMLElement, id: string): HTMLElement {
+    return within(pool).getByText(id).closest('.model-row') as HTMLElement;
+  }
+
+  class ModelListErrorBridge extends MockBridge {
+    calls = 0;
+    constructor() {
+      super(createDemoSnapshot());
+    }
+    override async listProviderModels(providerId: string) {
+      this.calls += 1;
+      return { provider: providerId, models: [], error: 'Model pool backend exploded' };
+    }
+  }
+
+  class ModelToggleErrorBridge extends MockBridge {
+    constructor() {
+      super(createDemoSnapshot());
+    }
+    override async setModelEnabled(): Promise<{ provider: string; model: string; enabled: boolean }> {
+      throw new Error('Toggle rejected by core');
+    }
+  }
+
+  class ManyModelsBridge extends MockBridge {
+    constructor() {
+      super(createDemoSnapshot());
+    }
+    override async listProviderModels(providerId: string) {
+      return {
+        provider: providerId,
+        models: Array.from({ length: 10 }, (_, i) => ({
+          id: `${providerId}-m${i}`,
+          provider: providerId,
+          displayName: `Model ${i}`,
+          defaultEffort: 'low',
+          supportedEfforts: ['low', 'medium'],
+          contextWindow: 128000,
+          supportsTools: true,
+          supportsVision: false,
+          costClass: 'free',
+          enabled: true,
+        })),
+        error: null,
+      };
+    }
+  }
+
+  class NoModelPoolBridge extends MockBridge {
+    constructor() {
+      super(createDemoSnapshot());
+      (this as unknown as { listProviderModels?: unknown }).listProviderModels = undefined;
+      (this as unknown as { setModelEnabled?: unknown }).setModelEnabled = undefined;
+    }
+  }
+
   it('opens the dedicated Providers view and shows OpenCode CLI/API instructions', async () => {
     await renderApp();
     const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
@@ -303,6 +371,87 @@ describe('Providers and updates', () => {
     expect(within(card).getByText(/opencode auth login/)).toBeInTheDocument();
     expect(within(card).getByText(/provider\.opencode\.api_key|OpenCode Zen\/Console/)).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Open docs' })).toBeInTheDocument();
+  });
+
+  it('loads a provider model pool and toggles individual models', async () => {
+    await openProvidersView();
+    const pool = within(openCodeCliMode()).getByTestId('model-pool-opencode-cli');
+    await fireEvent.click(within(pool).getByRole('button', { name: 'Check model pool' }));
+    await waitFor(() => expect(within(pool).getByText('opencode-fast')).toBeInTheDocument());
+    expect(within(pool).getByText('opencode-deep')).toBeInTheDocument();
+    expect(within(pool).getByTestId('model-pool-count')).toHaveTextContent('2 of 2 enabled');
+    expect(within(pool).getByText('128k ctx')).toBeInTheDocument();
+    expect(within(pool).getByText('200k ctx')).toBeInTheDocument();
+    expect(within(pool).getByText('vision')).toBeInTheDocument();
+
+    const fastToggle = within(modelRow(pool, 'opencode-fast')).getByRole('checkbox', { name: /Enabled: Fast \(opencode-fast\)/ });
+    expect(fastToggle).toBeChecked();
+    await fireEvent.click(fastToggle);
+    await waitFor(() => expect(within(pool).getByTestId('model-pool-count')).toHaveTextContent('1 of 2 enabled'));
+    expect(within(modelRow(pool, 'opencode-fast')).getByRole('checkbox', { name: /Enabled/ })).not.toBeChecked();
+
+    await fireEvent.click(within(modelRow(pool, 'opencode-fast')).getByRole('checkbox', { name: /Enabled/ }));
+    await waitFor(() => expect(within(pool).getByTestId('model-pool-count')).toHaveTextContent('2 of 2 enabled'));
+    expect(within(modelRow(pool, 'opencode-fast')).getByRole('checkbox', { name: /Enabled/ })).toBeChecked();
+
+    await fireEvent.click(within(pool).getByRole('button', { name: 'Disable all' }));
+    await waitFor(() => expect(within(pool).getByTestId('model-pool-count')).toHaveTextContent('0 of 2 enabled'));
+    await fireEvent.click(within(pool).getByRole('button', { name: 'Enable all' }));
+    await waitFor(() => expect(within(pool).getByTestId('model-pool-count')).toHaveTextContent('2 of 2 enabled'));
+  });
+
+  it('filters long model pools', async () => {
+    setBridgeForTests(new ManyModelsBridge());
+    await openProvidersView();
+    const pool = within(openCodeCliMode()).getByTestId('model-pool-opencode-cli');
+    await fireEvent.click(within(pool).getByRole('button', { name: 'Check model pool' }));
+    await waitFor(() => expect(within(pool).getByText('opencode-m0')).toBeInTheDocument());
+    expect(within(pool).getByTestId('model-pool-count')).toHaveTextContent('10 of 10 enabled');
+    const filter = within(pool).getByLabelText('Filter models');
+    await fireEvent.input(filter, { target: { value: 'Model 3' } });
+    expect(within(pool).getByText('opencode-m3')).toBeInTheDocument();
+    expect(within(pool).queryByText('opencode-m0')).not.toBeInTheDocument();
+  });
+
+  it('shows an inline error with retry when the model pool cannot load', async () => {
+    const bridge = new ModelListErrorBridge();
+    setBridgeForTests(bridge);
+    await openProvidersView();
+    const pool = within(openCodeCliMode()).getByTestId('model-pool-opencode-cli');
+    await fireEvent.click(within(pool).getByRole('button', { name: 'Check model pool' }));
+    await waitFor(() => expect(within(pool).getByRole('alert')).toHaveTextContent('Model pool backend exploded'));
+    expect(bridge.calls).toBe(1);
+    await fireEvent.click(within(pool).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(bridge.calls).toBe(2));
+  });
+
+  it('keeps the previous model state and shows an inline error when toggling fails', async () => {
+    setBridgeForTests(new ModelToggleErrorBridge());
+    await openProvidersView();
+    const pool = within(openCodeCliMode()).getByTestId('model-pool-opencode-cli');
+    await fireEvent.click(within(pool).getByRole('button', { name: 'Check model pool' }));
+    await waitFor(() => expect(within(pool).getByText('opencode-fast')).toBeInTheDocument());
+    const row = modelRow(pool, 'opencode-fast');
+    await fireEvent.click(within(row).getByRole('checkbox', { name: /Enabled/ }));
+    await waitFor(() => expect(within(row).getByRole('alert')).toHaveTextContent('Toggle rejected by core'));
+    expect(within(row).getByRole('checkbox', { name: /Enabled/ })).toBeChecked();
+    expect(within(pool).getByTestId('model-pool-count')).toHaveTextContent('2 of 2 enabled');
+  });
+
+  it('reports when the bridge has no model pool support', async () => {
+    setBridgeForTests(new NoModelPoolBridge());
+    await openProvidersView();
+    const pool = within(openCodeCliMode()).getByTestId('model-pool-opencode-cli');
+    await fireEvent.click(within(pool).getByRole('button', { name: 'Check model pool' }));
+    await waitFor(() =>
+      expect(within(pool).getByRole('alert')).toHaveTextContent('Model pool management is unavailable in this build.'),
+    );
+  });
+
+  it('offers update checks from the Providers view', async () => {
+    await openProvidersView();
+    await fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    await waitFor(() => expect(screen.getAllByText(/GitHub update check requires the desktop app/).length).toBeGreaterThan(0));
   });
 
   it('explains how to load the catalog when the browser preview has no hive core', async () => {

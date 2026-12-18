@@ -67,7 +67,7 @@ fn migrations_apply_and_reopen_preserves_data() {
     let dir = TempDir::new().unwrap();
     let db = dir.path().join("data").join("hiveroute.db");
     let store = Store::open(&db).unwrap();
-    assert_eq!(store.db().schema_version().unwrap(), 3);
+    assert_eq!(store.db().schema_version().unwrap(), 4);
     assert!(
         store.migrate().unwrap().is_empty(),
         "migrations are idempotent"
@@ -114,7 +114,7 @@ fn migrations_apply_and_reopen_preserves_data() {
 
     // Reopen (simulates restart/crash recovery): all data still there, no re-migration.
     let store = Store::open(&db).unwrap();
-    assert_eq!(store.db().schema_version().unwrap(), 3);
+    assert_eq!(store.db().schema_version().unwrap(), 4);
     let projects = store.list_projects().unwrap();
     assert_eq!(projects.len(), 1);
     let loaded = store.get_turn(&turn.id).unwrap();
@@ -136,7 +136,7 @@ fn migration_from_v1_fixture_upgrades_without_data_loss() {
     }
     // Before opening with Store, schema is version 1.
     let store = Store::open(&db_path).unwrap();
-    assert_eq!(store.db().schema_version().unwrap(), 3);
+    assert_eq!(store.db().schema_version().unwrap(), 4);
     let projects = store.list_projects().unwrap();
     assert_eq!(projects.len(), 1);
     assert_eq!(projects[0].id, "prj_legacy");
@@ -525,6 +525,10 @@ fn usage_samples_latest_feedback_stats_and_savings() {
 #[test]
 fn config_roundtrip_from_project_file_and_validation() {
     let default = AppConfig::default();
+    assert_eq!(
+        default.ui.theme, "light",
+        "desktop defaults to the light theme"
+    );
     default.validate().unwrap();
     let toml_text = toml::to_string(&default).unwrap();
     let parsed: AppConfig = toml::from_str(&toml_text).unwrap();

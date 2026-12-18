@@ -8,6 +8,8 @@ import type {
   PlanPreviewUi,
   PlanTaskUi,
   ProviderCatalogEntryUi,
+  ProviderModelUi,
+  ProviderModelsResultUi,
   Role,
   RouterDecisionItem,
   RunOptionsUi,
@@ -45,6 +47,7 @@ export class MockBridge implements HiveBridge {
   private listeners = new Set<(snap: UiSnapshot) => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private seq = 100;
+  private providerModels = new Map<string, ProviderModelUi[]>();
 
   constructor(initial?: UiSnapshot) {
     this.snapshot = initial ?? createInitialSnapshot(Date.now());
@@ -658,6 +661,58 @@ export class MockBridge implements HiveBridge {
     // Browser preview has no core; the desktop bridge overrides this.
   }
 
+  private ensureProviderModels(providerId: string): ProviderModelUi[] {
+    let models = this.providerModels.get(providerId);
+    if (!models) {
+      models = [
+        {
+          id: `${providerId}-fast`,
+          provider: providerId,
+          displayName: 'Fast',
+          defaultEffort: 'low',
+          supportedEfforts: ['low', 'medium'],
+          contextWindow: 128000,
+          supportsTools: true,
+          supportsVision: false,
+          costClass: 'subscription',
+          enabled: true,
+        },
+        {
+          id: `${providerId}-deep`,
+          provider: providerId,
+          displayName: 'Deep',
+          defaultEffort: 'medium',
+          supportedEfforts: ['low', 'medium', 'high'],
+          contextWindow: 200000,
+          supportsTools: true,
+          supportsVision: true,
+          costClass: 'subscription',
+          enabled: true,
+        },
+      ];
+      this.providerModels.set(providerId, models);
+    }
+    return models;
+  }
+
+  protected updateCachedModelEnabled(providerId: string, modelId: string, enabled: boolean): void {
+    const model = this.providerModels.get(providerId)?.find((m) => m.id === modelId);
+    if (model) model.enabled = enabled;
+  }
+
+  async listProviderModels(providerId: string): Promise<ProviderModelsResultUi> {
+    if (!providerId) return { provider: '', models: [], error: 'Provider id is empty.' };
+    return { provider: providerId, models: clone(this.ensureProviderModels(providerId)), error: null };
+  }
+
+  async setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<{ provider: string; model: string; enabled: boolean }> {
+    const models = providerId ? this.ensureProviderModels(providerId) : [];
+    const model = models.find((m) => m.id === modelId);
+    if (!model) throw new Error(`Unknown model ${modelId} for ${providerId}`);
+    model.enabled = enabled;
+    return { provider: providerId, model: modelId, enabled: model.enabled };
+  }
+
   async connectProvider(providerId: string, modeId: string, secret?: string): Promise<void> {
     const provider = this.snapshot.providers.find((p) => p.id === providerId);
     const mode = provider?.modes.find((m) => m.id === modeId);
@@ -840,6 +895,34 @@ export class TauriBridge extends MockBridge {
       this.emit();
       throw new Error(message);
     }
+  }
+
+  override async listProviderModels(providerId: string): Promise<ProviderModelsResultUi> {
+    if (!isTauriRuntime()) return super.listProviderModels(providerId);
+    const result = await this.invokeCli(['providers', 'models', '--provider', providerId, '--json']);
+    if (result && typeof result === 'object' && Array.isArray(result.models)) {
+      return {
+        provider: String(result.provider ?? providerId),
+        models: result.models as ProviderModelUi[],
+        error: result.error == null ? null : String(result.error),
+      };
+    }
+    return { provider: providerId, models: [], error: this.lastCliError ?? 'Could not load the model pool from hive.' };
+  }
+
+  override async setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<{ provider: string; model: string; enabled: boolean }> {
+    if (!isTauriRuntime()) return super.setModelEnabled(providerId, modelId, enabled);
+    const result = await this.invokeCli(['providers', 'model', providerId, modelId, enabled ? 'enable' : 'disable', '--json']);
+    if (result && typeof result === 'object' && typeof result.enabled === 'boolean') {
+      const normalized = {
+        provider: String(result.provider ?? providerId),
+        model: String(result.model ?? modelId),
+        enabled: Boolean(result.enabled),
+      };
+      this.updateCachedModelEnabled(normalized.provider, normalized.model, normalized.enabled);
+      return normalized;
+    }
+    throw new Error(this.lastCliError ?? 'Could not update model preference.');
   }
 
   override async connectProvider(providerId: string, modeId: string, secret?: string): Promise<void> {

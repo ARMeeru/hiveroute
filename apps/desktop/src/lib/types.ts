@@ -214,6 +214,25 @@ export interface ProviderCatalogEntryUi {
   modes: ProviderModeUi[];
 }
 
+export interface ProviderModelUi {
+  id: string;
+  provider: string;
+  displayName: string;
+  defaultEffort: string;
+  supportedEfforts: string[];
+  contextWindow: number;
+  supportsTools: boolean;
+  supportsVision: boolean;
+  costClass: string; // free | subscription | metered
+  enabled: boolean;
+}
+
+export interface ProviderModelsResultUi {
+  provider: string;
+  models: ProviderModelUi[];
+  error: string | null;
+}
+
 export interface UpdateCheckUi {
   current: string;
   latest: string | null;
@@ -381,6 +400,8 @@ export interface HiveBridge {
   refreshFromCore?(): Promise<void>;
   connectProvider?(providerId: string, modeId: string, secret?: string): Promise<void>;
   disconnectProvider?(providerId: string, modeId: string): Promise<void>;
+  listProviderModels?(providerId: string): Promise<ProviderModelsResultUi>;
+  setModelEnabled?(providerId: string, modelId: string, enabled: boolean): Promise<{ provider: string; model: string; enabled: boolean }>;
   openUrl?(url: string): Promise<void>;
   checkUpdate?(): Promise<void>;
   installUpdate?(): Promise<void>;

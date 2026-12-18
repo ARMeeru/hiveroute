@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import axe from 'axe-core';
 import App from './App.svelte';
 import { MockBridge, setBridgeForTests } from './lib/bridge';
@@ -41,6 +41,18 @@ describe('accessibility (axe)', () => {
       const violations = await runAxe();
       expect(violations, `view ${view}`).toEqual([]);
     }
+  });
+
+  it('provider model pool has no serious axe violations once loaded', async () => {
+    render(App);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Swarm Board' })).toBeInTheDocument());
+    await fireEvent.click(screen.getByRole('button', { name: 'Providers' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Providers' })).toBeInTheDocument());
+    const card = screen.getByRole('article', { name: 'OpenCode' });
+    const mode = within(card).getByText('OpenCode CLI').closest('.provider-mode') as HTMLElement;
+    await fireEvent.click(within(mode).getByRole('button', { name: 'Check model pool' }));
+    await waitFor(() => expect(within(mode).getByText('opencode-fast')).toBeInTheDocument());
+    expect(await runAxe()).toEqual([]);
   });
 
   it('onboarding, approvals tab, plan modal and command palette are accessible', async () => {

@@ -436,6 +436,66 @@ fn verification_failure_without_escalations_left_fails_task() {
 }
 
 #[test]
+fn disabled_models_are_excluded_from_routing_and_return_when_enabled() {
+    let dir = TempDir::new().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let config = AppConfig::default();
+    let reg = registry(vec![FakeProvider::new("fake-pro")]);
+    store
+        .set_model_enabled("fake-pro", "fake-deep", false)
+        .unwrap();
+
+    // A pin to a disabled model is not routable.
+    let mut opts = RunOptions::new(dir.path(), "Fix parser bug");
+    opts.verify = false;
+    opts.provider = Some("fake-pro".into());
+    opts.model = Some("fake-deep".into());
+    let report = run_task(&store, &config, &reg, &opts, &mut DenyAllApprovals).unwrap();
+    assert!(!report.ok, "disabled pinned model must not run");
+    assert!(
+        report
+            .error
+            .as_deref()
+            .unwrap_or("")
+            .contains("pinned route unavailable"),
+        "error: {:?}",
+        report.error
+    );
+
+    // Re-enabling the model makes the same pin routable again.
+    store
+        .set_model_enabled("fake-pro", "fake-deep", true)
+        .unwrap();
+    let report = run_task(&store, &config, &reg, &opts, &mut DenyAllApprovals).unwrap();
+    assert!(report.ok, "error: {:?}", report.error);
+    assert_eq!(report.turns[0].turn.model, "fake-deep");
+}
+
+#[test]
+fn all_models_disabled_fails_with_no_eligible_candidate() {
+    let dir = TempDir::new().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let config = AppConfig::default();
+    let reg = registry(vec![FakeProvider::new("fake-pro")]);
+    for model in ["fake-fast", "fake-deep"] {
+        store.set_model_enabled("fake-pro", model, false).unwrap();
+    }
+
+    let mut opts = RunOptions::new(dir.path(), "Fix parser bug");
+    opts.verify = false;
+    let report = run_task(&store, &config, &reg, &opts, &mut DenyAllApprovals).unwrap();
+    assert!(!report.ok);
+    assert_eq!(report.status, "failed");
+    let err = report.error.clone().unwrap_or_default();
+    assert!(err.contains("no eligible candidate"), "err: {err}");
+    assert!(
+        err.contains("all models disabled"),
+        "the error should explain the preference filter: {err}"
+    );
+    assert!(report.turns.is_empty());
+}
+
+#[test]
 fn secret_scanner_blocks_outbound_prompt_before_provider_call() {
     let dir = TempDir::new().unwrap();
     let store = Store::open_in_memory().unwrap();

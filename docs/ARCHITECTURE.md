@@ -144,6 +144,12 @@ This keeps approvals explicit and testable while remaining single-threaded at th
   locations + WSL scans; `HIVE_*_BIN` overrides exist for tests/development.
 - **CLI agent limits**: OpenCode/Claude/ACP report `usage().available = false` (no limit
   windows); only Codex reports subscription windows that drive limit pressure.
+- **Model pool preferences**: `hive providers models [--provider <id>] [--json]` lists each
+  provider's runtime models with metadata and enabled state; `hive providers model <provider>
+  <model> enable|disable [--json]` persists a preference (migration 0004,
+  `provider_model_prefs`). `core::run` filters disabled models out of provider snapshots before
+  building candidates, so they cannot be auto-routed, pinned or used in the fallback chain; the
+  workspace `/model` picker omits them as well.
 
 Capabilities are negotiated per provider and per model. The router never assigns a task with
 image attachments to a non-vision model; options are switching to a vision model or using a
@@ -186,9 +192,11 @@ before/after, duration, outcome, escalations, router decision JSON, trace), `ver
 `provider_events`, `settings`, `artifacts` (images/diffs, sha256 + path), `audit_log` (hash
 chain), `feedback`, `usage_samples`, `router_feedback`, `swarm_runs`, `swarm_tasks`,
 `swarm_claims`, `blackboard`, `merge_queue`, `queue_jobs`, `snapshots`, `mcp_servers`,
-`project_memory`. FTS5 virtual tables index turns/events/artifacts for history search.
+`project_memory`, `provider_model_prefs` (per-provider/model enable flags; absent = enabled).
+FTS5 virtual tables index turns/events/artifacts for history search.
 Migrations are append-only; tests upgrade a copy of the previous release fixture and verify no
-data loss. Retention/wipe by project is supported.
+data loss. Version 4 adds the provider model preferences that filter routing and model pickers.
+Retention/wipe by project is supported.
 
 Attachments: PNG/JPEG/WebP, magic-byte validated, compressed/downscaled to a token/size limit
 on import, content-addressed under `<data_dir>/projects/<id>/attachments/<sha256>.<ext>`,
@@ -249,8 +257,11 @@ flagged before sending.
   with router preview (`medium · 2 files, tests present, weekly 61%, est ~3–5%`), right panel
   (Diff, Approvals, Terminal, Router notes, Context, Project memory, Artifacts), top limit bar,
   status bar (RAM/CPU, agents, Codex version, git, checks), history/search, statistics, router
-  decisions, diagnostics, settings, 5-step onboarding, empty/error states. i18n en/ru, themes
-  dark/light/system, reduced-motion, keyboard nav, command palette (Ctrl/Cmd+K).
+  decisions, diagnostics, settings, 5-step onboarding, empty/error states. The **Providers**
+  view manages connections and each provider's runtime model pool (enable/disable models used by
+  routing and pickers), plus GitHub updates/suggestions. i18n en/ru, themes dark/light/system
+  (**light by default**, larger type scale), reduced-motion, keyboard nav, command palette
+  (Ctrl/Cmd+K).
 - The **interactive workspace** (`hive` with no subcommand) runs a ratatui/crossterm event loop
   on the main thread and a worker thread that owns the provider registry and a WAL SQLite
   connection. `hive_core::run::run_task_with_observer` emits `Started`/`Routed`/`TextDelta`/

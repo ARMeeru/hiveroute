@@ -375,7 +375,7 @@ pub struct UiConfig {
 impl Default for UiConfig {
     fn default() -> Self {
         Self {
-            theme: "dark".into(),
+            theme: "light".into(),
             language: "en".into(),
             notifications: true,
             tray: true,

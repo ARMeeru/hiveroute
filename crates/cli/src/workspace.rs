@@ -42,6 +42,7 @@ use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
 use ratatui::{Frame, Terminal};
 use serde_json::Value;
+use std::collections::HashSet;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -311,14 +312,20 @@ fn model_row(model: ModelInfo) -> ModelRow {
     }
 }
 
-fn list_registry_models(registry: &ProviderRegistry) -> Vec<ModelGroup> {
+fn list_registry_models(registry: &ProviderRegistry, store: &Store) -> Vec<ModelGroup> {
+    // Preferences are best-effort here: routing itself always enforces them in core.
+    let disabled: HashSet<(String, String)> = store
+        .list_disabled_models()
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
     let mut groups = Vec::new();
     for id in registry.ids() {
         match registry.list_models(&id) {
             Ok(models) => {
                 let rows = models
                     .into_iter()
-                    .filter(|m| !m.hidden)
+                    .filter(|m| !m.hidden && !disabled.contains(&(id.clone(), m.id.clone())))
                     .map(model_row)
                     .collect();
                 groups.push(ModelGroup {
@@ -528,7 +535,7 @@ fn worker_loop(
                 let _ = events.send(WorkerEvent::RunFinished(summary));
             }
             WorkerCommand::ListModels => {
-                let groups = list_registry_models(&registry);
+                let groups = list_registry_models(&registry, &store);
                 let _ = events.send(WorkerEvent::ModelsLoaded { groups });
             }
             WorkerCommand::RebuildRegistry => {
@@ -7103,6 +7110,34 @@ mod tests {
         assert!(app.pinned_provider.is_none());
         assert!(app.pinned_model.is_none());
         assert!(app.pinned_effort.is_none());
+    }
+
+    #[test]
+    fn model_picker_listing_omits_disabled_models() {
+        let (_app, store, _dir, _tx, _rx) = test_env(Vec::new());
+        let mut registry = ProviderRegistry::new();
+        registry
+            .register(Box::new(hive_providers::FakeProvider::new("fake-pro")))
+            .unwrap();
+        store
+            .set_model_enabled("fake-pro", "fake-fast", false)
+            .unwrap();
+
+        let groups = list_registry_models(&registry, &store);
+        let fake = groups
+            .iter()
+            .find(|g| g.provider == "fake-pro")
+            .expect("fake group");
+        let ids: Vec<&str> = fake.models.iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(ids, vec!["fake-deep"], "disabled model must be omitted");
+
+        // Re-enabling restores the row.
+        store
+            .set_model_enabled("fake-pro", "fake-fast", true)
+            .unwrap();
+        let groups = list_registry_models(&registry, &store);
+        let fake = groups.iter().find(|g| g.provider == "fake-pro").unwrap();
+        assert_eq!(fake.models.len(), 2);
     }
 
     #[test]

@@ -923,7 +923,7 @@
               {#each timelineRows(boardTasks) as row (row.task.id)}
                 <div class="timeline-row">
                   <div>
-                    <div class="agent-title" style="font-size:12px">{row.task.title}</div>
+                    <div class="agent-title" style="font-size:14px">{row.task.title}</div>
                     <div class="thread-meta">{roleLabel(row.task.role)} · {row.task.model}</div>
                   </div>
                   <div class="timeline-lane">
@@ -1287,6 +1287,7 @@
           </div>
           <div class="settings-grid">
             <ProvidersPanel providers={snap.providers} {bridge} {tr} allowPaidApi={settingsDraft.allowPaidApi} />
+            <GitHubUpdates bridge={bridge} tr={tr} update={snap.update} currentVersion={snap.doctor.versions.hive} />
           </div>
         {:else if view === 'settings'}
           <div class="view-head">

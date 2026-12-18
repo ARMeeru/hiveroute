@@ -15,7 +15,7 @@ use hive_router::{
     Effort, LimitWindow, ModelCandidate, OutcomeCell, Pin, RouterDecision, RouterInput,
     RouterPolicy, RoutingMode, TaskType, Tier,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 #[derive(Debug, Clone)]
@@ -102,6 +102,30 @@ pub fn collect_provider_snapshots(registry: &ProviderRegistry) -> Vec<ProviderSn
         });
     }
     out
+}
+
+/// Drop models disabled by persisted user preferences from a snapshot before routing.
+/// When every model of a provider is disabled the snapshot records why, so the
+/// no-eligible-candidate error stays actionable instead of saying "no models".
+pub fn retain_enabled_models(
+    snapshot: &mut ProviderSnapshot,
+    disabled: &HashSet<(String, String)>,
+) {
+    if disabled.is_empty() {
+        return;
+    }
+    let had_models = !snapshot.models.is_empty();
+    let provider = snapshot.id.clone();
+    snapshot
+        .models
+        .retain(|m| !disabled.contains(&(provider.clone(), m.id.clone())));
+    if had_models && snapshot.models.is_empty() {
+        let note = "all models disabled in provider model preferences";
+        snapshot.last_error = Some(match snapshot.last_error.take() {
+            Some(existing) => format!("{existing}; {note}"),
+            None => note.to_string(),
+        });
+    }
 }
 
 pub fn tier_from_strength(strength_hint: u8) -> Tier {

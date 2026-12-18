@@ -1367,3 +1367,106 @@ fn providers_catalog_and_cli_connect_modes() {
         .assert()
         .code(3);
 }
+
+#[test]
+fn providers_model_toggle_json_roundtrip() {
+    let dir = TempDir::new().unwrap();
+    let data = dir.path().join("data");
+
+    let out = hive()
+        .env("HIVE_DATA_DIR", &data)
+        .args([
+            "providers",
+            "model",
+            "codex",
+            "test-model",
+            "disable",
+            "--json",
+        ])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    assert_eq!(
+        parse_json(&out),
+        serde_json::json!({"provider": "codex", "model": "test-model", "enabled": false})
+    );
+
+    // The preference is persisted: re-enabling reads and updates the same row.
+    let out = hive()
+        .env("HIVE_DATA_DIR", &data)
+        .args([
+            "providers",
+            "model",
+            "codex",
+            "test-model",
+            "enable",
+            "--json",
+        ])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    assert_eq!(
+        parse_json(&out),
+        serde_json::json!({"provider": "codex", "model": "test-model", "enabled": true})
+    );
+
+    // Empty ids are invalid CLI input (environment error), not a silent write.
+    hive()
+        .env("HIVE_DATA_DIR", &data)
+        .args(["providers", "model", " ", "m", "disable"])
+        .assert()
+        .code(3);
+}
+
+#[test]
+fn providers_models_json_shape_and_unknown_provider_error() {
+    let dir = TempDir::new().unwrap();
+    let data = dir.path().join("data");
+    let empty_path = dir.path().join("empty-path");
+    fs::create_dir_all(&empty_path).unwrap();
+    let missing_codex = dir.path().join("missing-codex");
+
+    let out = hive()
+        .env("HIVE_DATA_DIR", &data)
+        .env("HIVE_CODEX_BIN", &missing_codex)
+        .env("PATH", &empty_path)
+        .args(["providers", "models", "--json"])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let value = parse_json(&out);
+    let providers = value["providers"].as_array().expect("providers array");
+    for provider in providers {
+        assert!(provider["provider"].is_string());
+        assert!(provider["models"].is_array());
+        assert!(provider.as_object().unwrap().contains_key("error"));
+    }
+
+    // Unknown provider: same envelope with a soft error, exit 0 so the UI shows it inline.
+    let out = hive()
+        .env("HIVE_DATA_DIR", &data)
+        .env("HIVE_CODEX_BIN", &missing_codex)
+        .env("PATH", &empty_path)
+        .args([
+            "providers",
+            "models",
+            "--provider",
+            "definitely-not-a-provider",
+            "--json",
+        ])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let value = parse_json(&out);
+    assert_eq!(value["provider"], "definitely-not-a-provider");
+    assert_eq!(value["models"], serde_json::json!([]));
+    assert!(value["error"].as_str().is_some_and(|e| !e.is_empty()));
+}

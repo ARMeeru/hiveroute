@@ -1,0 +1,42 @@
+# Rust
+/target
+**/*.rs.bk
+*.pdb
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/schemas/
+
+# Secrets and local data
+.env
+.env.*
+*.key
+*.pem
+*.token
+credentials.json
+.hive/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+
+# Logs, coverage, reports
+*.log
+coverage/
+lcov.info
+mutants.out*/
+playwright-report/
+test-results/
+screenshots/*.tmp.png
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -1479,3 +1479,57 @@ fn fork_disables_upstream_updates() {
         }
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn auto_uses_only_subscription_models_and_waits_for_cli_completion() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TempDir::new().unwrap();
+    let cli = dir.path().join("opencode");
+    fs::write(
+        &cli,
+        r#"#!/bin/sh
+case "$1" in
+    --version) echo 2.6.6 ;;
+    models) printf 'other/one\nplan/two\n' ;;
+    run)
+        sleep 1.3
+        echo '{"type":"text","part":{"text":"fixture completed"}}'
+        ;;
+    *) exit 1 ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&cli, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(
+        dir.path().join("hive.toml"),
+        r#"
+[providers.subscription_models]
+opencode = ["plan/two"]
+[router]
+event_timeout_secs = 1
+turn_timeout_secs = 10
+"#,
+    )
+    .unwrap();
+    let mut cmd = hive();
+    cmd.current_dir(dir.path())
+        .env("HIVE_DATA_DIR", dir.path().join("data"))
+        .env("HIVE_OPENCODE_BIN", cli)
+        .args([
+            "run",
+            "--provider",
+            "auto",
+            "--ci",
+            "--json",
+            "--no-verify",
+            "Reply briefly",
+        ]);
+    let out = cmd.output().unwrap();
+    let result = parse_json(&out.stdout);
+    assert_eq!(result["ok"], true, "{}", result["error"]);
+    assert_eq!(result["thread"]["provider"], "opencode");
+    assert_eq!(result["thread"]["model"], "plan/two");
+    assert_eq!(result["finalResponse"], "fixture completed");
+}

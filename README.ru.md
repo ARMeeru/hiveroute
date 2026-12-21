@@ -28,9 +28,9 @@
 и зависимости Tauri.
 
 ```powershell
-git clone https://github.com/endeprys/hiveroute.git
+git clone --branch fix/labs-routing https://github.com/ARMeeru/hiveroute.git
 cd hiveroute
-cargo build --release -p hive-cli
+cargo build --locked --release -p hive-cli
 
 # интерактивное рабочее пространство (в стиле OpenCode): открыл и сразу работаешь
 .\target\release\hive.exe
@@ -131,8 +131,7 @@ reserve/critical порогов, а `hive limits --watch --interval 30` обно
   модель. Отключённые модели не показываются в `/model` и исключаются из авто-маршрутизации,
   явных пинов и fallback (настройки хранятся в SQLite).
 - `hive suggest [--open] [--json]` печатает или открывает форму идей на GitHub.
-- `hive update --check [--json]` проверяет GitHub Releases; `hive update --install [--json]`
-  скачивает архив для платформы, сверяет `SHA256SUMS.txt` и заменяет бинарник.
+- Самообновление в этой версии отключено. Собирайте программу из проверенного коммита.
 - Десктоп использует реальное ядро (`hive ui snapshot --json`, doctor и каталог провайдеров) без
   демо-данных; подключение провайдеров и проверка обновлений доступны в Настройках.
 

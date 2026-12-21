@@ -281,6 +281,8 @@ pub struct CodexProfileConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProvidersSettings {
+    /// When set, limit runs to these exact models on the specified native CLIs.
+    pub subscription_models: Option<BTreeMap<String, Vec<String>>>,
     pub codex_profiles: Vec<CodexProfileConfig>,
     pub openai_compat: Vec<OpenAiCompatConfig>,
     pub acp: Vec<AcpConfig>,
@@ -294,6 +296,7 @@ pub struct ProvidersSettings {
 impl Default for ProvidersSettings {
     fn default() -> Self {
         Self {
+            subscription_models: None,
             codex_profiles: Vec::new(),
             openai_compat: Vec::new(),
             acp: Vec::new(),
@@ -451,6 +454,19 @@ impl AppConfig {
     pub fn validate(&self) -> Result<(), CoreError> {
         self.router.validate()?;
         self.security.validate()?;
+        if let Some(pool) = &self.providers.subscription_models {
+            if pool.is_empty()
+                || pool.iter().any(|(provider, models)| {
+                    !matches!(provider.as_str(), "codex" | "claude-code" | "opencode")
+                        || models.is_empty()
+                        || models.iter().any(|id| id.trim().is_empty())
+                })
+            {
+                return Err(CoreError::Config(
+                    "[providers.subscription_models] list nonempty model IDs for codex, claude-code or opencode".into(),
+                ));
+            }
+        }
         if self.resources.concurrency == 0 || self.resources.concurrency > 32 {
             return Err(CoreError::Config(
                 "[resources] concurrency must be in 1..=32".into(),

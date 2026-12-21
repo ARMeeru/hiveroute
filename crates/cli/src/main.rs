@@ -271,12 +271,12 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Check GitHub Releases for a newer HiveRoute and optionally install it
+    /// Report the disabled self-update policy of this fork
     Update {
         /// Only check for an update (default when --install is omitted)
         #[arg(long)]
         check: bool,
-        /// Download, verify and replace the current hive binary
+        /// Report that installation is disabled and exit with a failure
         #[arg(long)]
         install: bool,
         #[arg(long)]
@@ -737,17 +737,28 @@ fn find_api_mode_for_runtime(
 
 fn register_cli_agents(reg: &mut ProviderRegistry, config: &AppConfig) -> CliResult<usize> {
     let mut count = 0;
+    let pool = config.providers.subscription_models.as_ref();
+    let allowed = |name: &str| pool.is_none_or(|entries| entries.contains_key(name));
     let opencode = CliAgentConfig::opencode();
-    if discovery::detect_command(&opencode.command).installed && reg.get("opencode").is_none() {
+    if allowed("opencode")
+        && discovery::detect_command(&opencode.command).installed
+        && reg.get("opencode").is_none()
+    {
         reg.register(Box::new(OpenCodeProvider::new(opencode)))
             .map_err(CliError::from)?;
         count += 1;
     }
     let claude = CliAgentConfig::claude_code();
-    if discovery::detect_command(&claude.command).installed && reg.get("claude-code").is_none() {
+    if allowed("claude-code")
+        && discovery::detect_command(&claude.command).installed
+        && reg.get("claude-code").is_none()
+    {
         reg.register(Box::new(ClaudeCodeProvider::new(claude)))
             .map_err(CliError::from)?;
         count += 1;
+    }
+    if pool.is_some() {
+        return Ok(count);
     }
     if register_antigravity(reg, config)? {
         count += 1;
@@ -845,6 +856,19 @@ fn build_registry_with(
         Ok(n)
     };
 
+    let pool = config.providers.subscription_models.as_ref();
+    if let Some(pool) = pool {
+        let id = if selector == "claude" {
+            "claude-code"
+        } else {
+            selector
+        };
+        if id != "auto" && !pool.contains_key(id) {
+            return Err(CliError::env(format!(
+                "Provider {id} is outside the subscription pool."
+            )));
+        }
+    }
     match selector {
         "fake" => {
             let mut provider = FakeProvider::new("fake");
@@ -873,20 +897,26 @@ fn build_registry_with(
         }
         "codex" => {
             register_codex(&mut reg)?;
-            let _ = register_configured(&mut reg)?;
+            if pool.is_none() {
+                register_configured(&mut reg)?;
+            }
             Ok((reg, Some("codex".into())))
         }
         "auto" => {
             let mut count = 0usize;
             let mut notes: Vec<String> = Vec::new();
-            match register_codex(&mut reg) {
-                Ok(()) => count += 1,
-                Err(e) => notes.push(e.message),
+            if pool.is_none_or(|entries| entries.contains_key("codex")) {
+                match register_codex(&mut reg) {
+                    Ok(()) => count += 1,
+                    Err(e) => notes.push(e.message),
+                }
             }
-            count += register_configured(&mut reg)?;
-            count += register_discovered_local(&mut reg, config)?;
             count += register_cli_agents(&mut reg, config)?;
-            count += register_connected_api_providers(&mut reg, config)?;
+            if pool.is_none() {
+                count += register_configured(&mut reg)?;
+                count += register_discovered_local(&mut reg, config)?;
+                count += register_connected_api_providers(&mut reg, config)?;
+            }
             if count == 0 && require_any {
                 return Err(CliError::env(if i18n::is_ru() {
                     format!(
@@ -2780,187 +2810,22 @@ fn cmd_suggest(open: bool, json_out: bool) -> CliResult<i32> {
 }
 
 fn cmd_update(install: bool, _check: bool, json_out: bool) -> CliResult<i32> {
-    if install {
-        let result = update::install_update();
-        let failed = result.error.is_some();
-        if json_out {
-            println!("{}", serde_json::to_string_pretty(&result)?);
-        } else if i18n::is_ru() {
-            ui::print_header(
-                "Обновление",
-                &format!(
-                    "текущая версия {} · последняя {}",
-                    result.current,
-                    result.latest.as_deref().unwrap_or("неизвестно")
-                ),
-            );
-            if let Some(err) = &result.error {
-                println!("  {} {}", ui::fail_badge(), err);
-            } else {
-                println!(
-                    "  {} {}",
-                    if result.updated {
-                        ui::ok_badge()
-                    } else {
-                        ui::warn_badge()
-                    },
-                    result.message
-                );
-            }
-            if result.restart_required {
-                println!(
-                    "  {}",
-                    ui::yellow(
-                        "Бинарник будет заменён после выхода процесса — перезапустите hive."
-                    )
-                );
-            }
-            if let Some(path) = &result.installed_path {
-                println!("  {} {}", ui::muted("путь:"), ui::soft(path));
-            }
-        } else {
-            ui::print_header(
-                "Update",
-                &format!(
-                    "current {} · latest {}",
-                    result.current,
-                    result.latest.as_deref().unwrap_or("unknown")
-                ),
-            );
-            if let Some(err) = &result.error {
-                println!("  {} {}", ui::fail_badge(), err);
-            } else {
-                println!(
-                    "  {} {}",
-                    if result.updated {
-                        ui::ok_badge()
-                    } else {
-                        ui::warn_badge()
-                    },
-                    result.message
-                );
-            }
-            if result.restart_required {
-                println!(
-                    "  {}",
-                    ui::yellow(
-                        "The binary will be replaced after this process exits — restart hive."
-                    )
-                );
-            }
-            if let Some(path) = &result.installed_path {
-                println!("  {} {}", ui::muted("path:"), ui::soft(path));
-            }
-        }
-        return Ok(if failed { EXIT_FAILED } else { EXIT_OK });
-    }
-    let check = update::check_update();
     if json_out {
-        println!("{}", serde_json::to_string_pretty(&check)?);
-        return Ok(EXIT_OK);
-    }
-    if i18n::is_ru() {
-        ui::print_header(
-            "Обновления",
-            "проверка последнего релиза на GitHub (endeprys/hiveroute)",
-        );
-        println!(
-            "  {} {}",
-            ui::muted("текущая версия:"),
-            ui::bold(&check.current)
-        );
-        if let Some(err) = &check.error {
-            println!("  {} {}", ui::warn_badge(), err);
+        if install {
             println!(
-                "  {}",
-                ui::muted(
-                    "Проверьте сеть или откройте https://github.com/endeprys/hiveroute/releases"
-                )
+                "{}",
+                serde_json::to_string_pretty(&update::install_update())?
             );
-        } else if check.update_available {
-            let latest = check.latest.clone().unwrap_or_default();
-            println!(
-                "  {} {}",
-                ui::ok_badge(),
-                ui::green(format!("Доступна новая версия {latest}"))
-            );
-            if let Some(url) = &check.release_url {
-                println!("  {} {}", ui::muted("релиз:"), url);
-            }
-            if let Some(asset) = &check.asset_name {
-                println!("  {} {}", ui::muted("файл для вашей платформы:"), asset);
-            }
-            if let Some(notes) = &check.notes {
-                let preview: Vec<String> = notes
-                    .lines()
-                    .filter(|l| !l.trim().is_empty())
-                    .take(8)
-                    .map(|l| ui::truncate(l, 96))
-                    .collect();
-                if !preview.is_empty() {
-                    ui::print_panel("Что нового", &preview);
-                }
-            }
-            println!("  {} hive update --install", ui::muted("Установить:"));
         } else {
-            println!(
-                "  {} {}",
-                ui::ok_badge(),
-                ui::green("Установлена последняя версия.")
-            );
+            println!("{}", serde_json::to_string_pretty(&update::check_update())?);
         }
     } else {
-        ui::print_header(
-            "Updates",
-            "checking the latest GitHub release (endeprys/hiveroute)",
-        );
         println!(
-            "  {} {}",
-            ui::muted("current version:"),
-            ui::bold(&check.current)
+            "{}",
+            i18n::t(update::DISABLED, "Самообновление в этой версии отключено.")
         );
-        if let Some(err) = &check.error {
-            println!("  {} {}", ui::warn_badge(), err);
-            println!(
-                "  {}",
-                ui::muted(
-                    "Check your network or open https://github.com/endeprys/hiveroute/releases"
-                )
-            );
-        } else if check.update_available {
-            let latest = check.latest.clone().unwrap_or_default();
-            println!(
-                "  {} {}",
-                ui::ok_badge(),
-                ui::green(format!("New version {latest} is available"))
-            );
-            if let Some(url) = &check.release_url {
-                println!("  {} {}", ui::muted("release:"), url);
-            }
-            if let Some(asset) = &check.asset_name {
-                println!("  {} {}", ui::muted("asset for your platform:"), asset);
-            }
-            if let Some(notes) = &check.notes {
-                let preview: Vec<String> = notes
-                    .lines()
-                    .filter(|l| !l.trim().is_empty())
-                    .take(8)
-                    .map(|l| ui::truncate(l, 96))
-                    .collect();
-                if !preview.is_empty() {
-                    ui::print_panel("What's new", &preview);
-                }
-            }
-            println!("  {} hive update --install", ui::muted("Install:"));
-        } else {
-            println!(
-                "  {} {}",
-                ui::ok_badge(),
-                ui::green("You are running the latest version.")
-            );
-        }
     }
-    Ok(EXIT_OK)
+    Ok(if install { EXIT_FAILED } else { EXIT_OK })
 }
 
 fn cmd_ui(action: UiAction) -> CliResult<i32> {

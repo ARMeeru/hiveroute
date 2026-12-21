@@ -4,7 +4,7 @@ use crate::ProviderError;
 use serde_json::Value;
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -123,7 +123,6 @@ unsafe fn create_kill_on_close_job() -> Option<windows_sys::Win32::Foundation::H
 /// A running provider process with line-delimited JSON channels.
 pub struct ProcessIo {
     pub child: Child,
-    pub stdin: ChildStdin,
     pub rx: mpsc::Receiver<Incoming>,
     pub stderr_tail: Arc<Mutex<VecDeque<String>>>,
     guard: ProcessTreeGuard,
@@ -133,9 +132,18 @@ pub struct ProcessIo {
 }
 
 impl ProcessIo {
-    pub fn spawn(mut command: Command) -> Result<Self, ProviderError> {
+    pub fn spawn(command: Command) -> Result<Self, ProviderError> {
+        Self::spawn_with_stdin(command, Stdio::piped())
+    }
+
+    /// These CLIs receive the prompt via argv and may wait for EOF before replying.
+    pub fn spawn_one_shot(command: Command) -> Result<Self, ProviderError> {
+        Self::spawn_with_stdin(command, Stdio::null())
+    }
+
+    fn spawn_with_stdin(mut command: Command, stdin: Stdio) -> Result<Self, ProviderError> {
         command
-            .stdin(Stdio::piped())
+            .stdin(stdin)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         let mut child = command.spawn().map_err(|e| {
@@ -147,10 +155,6 @@ impl ProcessIo {
         if !assigned {
             // Not fatal: terminate() still runs taskkill fallback.
         }
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| ProviderError::Spawn("stdin pipe unavailable".into()))?;
         let stdout = child
             .stdout
             .take()
@@ -231,7 +235,6 @@ impl ProcessIo {
 
         Ok(Self {
             child,
-            stdin,
             rx,
             stderr_tail,
             guard,
@@ -251,10 +254,15 @@ impl ProcessIo {
                 self.stderr_summary()
             )));
         }
-        self.stdin
+        let stdin = self
+            .child
+            .stdin
+            .as_mut()
+            .ok_or_else(|| ProviderError::Io("provider stdin closed".into()))?;
+        stdin
             .write_all(line.as_bytes())
-            .and_then(|_| self.stdin.write_all(b"\n"))
-            .and_then(|_| self.stdin.flush())
+            .and_then(|_| stdin.write_all(b"\n"))
+            .and_then(|_| stdin.flush())
             .map_err(|e| ProviderError::Io(format!("failed to write to provider stdin: {e}")))
     }
 

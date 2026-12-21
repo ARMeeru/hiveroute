@@ -1211,7 +1211,7 @@ fn ui_snapshot_reflects_real_store_without_demo_data() {
 }
 
 #[test]
-fn suggest_and_update_check_contracts_without_network() {
+fn suggest_contract_without_network() {
     let out = hive()
         .args(["suggest", "--json"])
         .assert()
@@ -1225,26 +1225,6 @@ fn suggest_and_update_check_contracts_without_network() {
         "https://github.com/endeprys/hiveroute/issues/new?template=feature_request.yml"
     );
     assert_eq!(suggest["opened"], false);
-
-    // Point at a closed local port so the check fails fast and deterministically.
-    let dir = TempDir::new().unwrap();
-    let out = hive()
-        .env("HIVE_DATA_DIR", dir.path().join("data"))
-        .env("HIVE_GITHUB_API_BASE", "http://127.0.0.1:1")
-        .args(["update", "--check", "--json"])
-        .assert()
-        .code(0)
-        .get_output()
-        .stdout
-        .clone();
-    let check = parse_json(&out);
-    assert_eq!(check["current"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(check["updateAvailable"], false);
-    assert!(
-        check["error"].is_string(),
-        "expected transport error: {check}"
-    );
-    assert!(check["checkedAt"].is_string());
 }
 
 #[test]
@@ -1472,4 +1452,85 @@ fn providers_models_json_shape_and_unknown_provider_error() {
     assert_eq!(value["provider"], "definitely-not-a-provider");
     assert_eq!(value["models"], serde_json::json!([]));
     assert!(value["error"].as_str().is_some_and(|e| !e.is_empty()));
+}
+
+#[test]
+fn fork_disables_upstream_updates() {
+    let dir = TempDir::new().unwrap();
+    for flag in ["--check", "--install"] {
+        let out = hive()
+            .env("HIVE_DATA_DIR", dir.path())
+            .env("HIVE_GITHUB_API_BASE", "http://127.0.0.1:1")
+            .args(["update", flag, "--json"])
+            .assert()
+            .code(if flag == "--install" { 1 } else { 0 })
+            .get_output()
+            .stdout
+            .clone();
+        let result = parse_json(&out);
+        assert_eq!(result["error"], "Self-updates are disabled in this fork.");
+        assert_eq!(result["current"], env!("CARGO_PKG_VERSION"));
+        if flag == "--check" {
+            assert_eq!(result["updateAvailable"], false);
+            assert!(result["releaseUrl"].is_null());
+        } else {
+            assert_eq!(result["updated"], false);
+            assert!(result["installedPath"].is_null());
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn auto_uses_only_subscription_models_and_waits_for_cli_completion() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TempDir::new().unwrap();
+    let cli = dir.path().join("opencode");
+    fs::write(
+        &cli,
+        r#"#!/bin/sh
+case "$1" in
+    --version) echo 2.6.6 ;;
+    models) printf 'other/one\nplan/two\n' ;;
+    run)
+        if read -r unexpected; then exit 1; fi
+        sleep 1.3
+        echo '{"type":"text","part":{"text":"fixture completed"}}'
+        ;;
+    *) exit 1 ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&cli, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(
+        dir.path().join("hive.toml"),
+        r#"
+[providers.subscription_models]
+opencode = ["plan/two"]
+[router]
+event_timeout_secs = 1
+turn_timeout_secs = 10
+"#,
+    )
+    .unwrap();
+    let mut cmd = hive();
+    cmd.current_dir(dir.path())
+        .env("HIVE_DATA_DIR", dir.path().join("data"))
+        .env("HIVE_OPENCODE_BIN", cli)
+        .args([
+            "run",
+            "--provider",
+            "auto",
+            "--ci",
+            "--json",
+            "--no-verify",
+            "Reply briefly",
+        ]);
+    let out = cmd.output().unwrap();
+    let result = parse_json(&out.stdout);
+    assert_eq!(result["ok"], true, "{}", result["error"]);
+    assert_eq!(result["thread"]["provider"], "opencode");
+    assert_eq!(result["thread"]["model"], "plan/two");
+    assert_eq!(result["finalResponse"], "fixture completed");
 }

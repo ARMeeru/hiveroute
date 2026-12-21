@@ -24,15 +24,54 @@ intelligently instead of burning them blindly.
 - **Local-first and private:** SQLite on your machine, keys only in the OS credential store,
   no telemetry, outbound network only to the providers you choose.
 
+## Labs fork
+
+This branch disables the built-in release check and installer. The optional
+`[providers.subscription_models]` table restricts CLI routing to exact model IDs.
+Use a dedicated working directory and set `HIVE_DATA_DIR` to a private directory
+containing this example `hive.toml`. Replace each placeholder with a model your
+CLI can actually run. Omit unused providers.
+
+```toml
+[security]
+profile = "read-only"
+network_policy = "deny"
+block_on_secret = true
+
+[router]
+allow_paid_api = false
+max_escalations = 0
+bandit_enabled = false
+
+[verification]
+auto_detect = false
+
+[providers.subscription_models]
+codex = ["<codex-model-id>"]
+claude-code = ["<claude-model-id>"]
+opencode = ["<provider>/<model-id>"]
+```
+
+Set `HIVE_CLAUDE_MODELS` to the comma-separated Claude model IDs. Use
+`HIVE_OPENCODE_BIN` to select the CLI executable if a desktop app shares its name.
+Run `hive run --provider auto --ci --no-verify "A non-sensitive question"`.
+A project-local `hive.toml` takes precedence over the data directory. Without
+the table, the general provider discovery rules apply, including the demos below.
+
+HiveRoute stores prompts and responses locally. Native CLIs use their own login,
+tool permissions and network access. Configure those separately. Verify plan
+coverage before enabling a model. The router cannot verify billing or measure
+remaining Claude Code and OpenCode quotas.
+
 ## Quick start (from source)
 
 Requirements: Rust 1.85+ (tested on 1.99), Node 20+/pnpm 9+, and `git`. Optional: `codex` CLI,
 Tauri prerequisites.
 
 ```bash
-git clone https://github.com/endeprys/hiveroute.git
+git clone --branch fix/labs-routing https://github.com/ARMeeru/hiveroute.git
 cd hiveroute
-cargo build --release -p hive-cli
+cargo build --locked --release -p hive-cli
 
 # interactive workspace (OpenCode-style): open and work — type a task immediately
 ./target/release/hive
@@ -140,8 +179,7 @@ workspace — no separate commands needed to start:
   models are hidden from the `/model` picker and excluded from auto, pinned and fallback routing
   (preferences persist in SQLite).
 - `hive suggest [--open] [--json]` prints/opens the GitHub feature-request form.
-- `hive update --check [--json]` checks GitHub Releases; `hive update --install [--json]`
-  downloads the platform archive, verifies `SHA256SUMS.txt` and replaces the running binary.
+- Self-updates are disabled in this fork. Rebuild from a reviewed commit.
 - The desktop app uses the real core (`hive ui snapshot --json` plus doctor/providers catalog)
   instead of demo data, and exposes provider connection and GitHub update/feedback controls in
   Settings.

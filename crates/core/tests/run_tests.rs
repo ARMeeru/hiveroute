@@ -617,3 +617,49 @@ fn image_attachment_routes_only_to_vision_capable_model_and_pin_incompatibility_
         .contains("vision"));
     let _ = Arc::new(());
 }
+
+#[test]
+fn subscription_pool_limits_automatic_routes_pins_and_fallbacks() {
+    let dir = TempDir::new().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let config: AppConfig = toml::from_str(
+        r#"[providers.subscription_models]
+        opencode = ["fake-fast"]"#,
+    )
+    .unwrap();
+    let reg = registry(vec![
+        FakeProvider::new("codex"),
+        FakeProvider::new("opencode"),
+    ]);
+    let mut opts = RunOptions::new(dir.path(), "Summarize the test plan");
+    opts.verify = false;
+    let result = run_task(&store, &config, &reg, &opts, &mut DenyAllApprovals).unwrap();
+    assert!(result.ok);
+    assert_eq!(result.turns[0].turn.provider, "opencode");
+    assert_eq!(result.turns[0].turn.model, "fake-fast");
+
+    let limited = registry(vec![
+        FakeProvider::new("opencode").with_behavior(FakeBehavior::RateLimit),
+        FakeProvider::new("codex"),
+    ]);
+    let failed = run_task(&store, &config, &limited, &opts, &mut DenyAllApprovals).unwrap();
+    assert!(!failed.ok);
+    assert_eq!(failed.turns.len(), 1);
+    assert_eq!(failed.turns[0].turn.status, "rate_limited");
+
+    opts.provider = Some("opencode".into());
+    opts.model = Some("fake-deep".into());
+    let rejected = run_task(&store, &config, &reg, &opts, &mut DenyAllApprovals).unwrap();
+    assert!(!rejected.ok);
+    assert!(rejected.turns.is_empty());
+    assert!(rejected.error.unwrap().contains("fake-deep"));
+}
+
+#[test]
+fn subscription_pool_rejects_empty_or_unknown_entries() {
+    for body in ["", "codex = []", "codex = [' ']", "other = ['model']"] {
+        let cfg: AppConfig =
+            toml::from_str(&format!("[providers.subscription_models]\n{body}")).unwrap();
+        assert!(cfg.validate().is_err(), "accepted {body:?}");
+    }
+}

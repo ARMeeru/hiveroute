@@ -127,3 +127,14 @@ third-party code is recorded here. Status values: Accepted, Superseded, Proposed
 - **Consequences:** Expected cost is monotonic and continuous around the reserve boundary, and
   the trace explains downgrades. `docs/ROUTER_POLICY.md`, router tests and this ADR are the source
   of truth; earlier hard-block wording is superseded.
+
+## ADR-0011 — Optional CLI subscription pool for labs
+
+The labs profile lists exact model IDs for each permitted native CLI. Provider
+discovery can include other accounts and API endpoints. With this table present,
+CLI auto mode only registers listed CLIs. Core routing then intersects each
+runtime catalog with the configured IDs and removes disabled models before
+selection, including pins and fallback. An empty table fails validation.
+Newly discovered models need an explicit opt-in. An omitted table preserves
+existing behavior. This limits routing choices but cannot confirm billing
+terms or enforce the external CLIs' tool policies.

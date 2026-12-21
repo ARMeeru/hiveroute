@@ -391,7 +391,7 @@ impl Provider for OpenCodeProvider {
                 cmd.current_dir(cwd);
             }
         }
-        let mut io = ProcessIo::spawn(cmd)?;
+        let mut io = ProcessIo::spawn_one_shot(cmd)?;
         let mut events = vec![ProviderEvent::TurnStarted {
             turn_id: turn.id.clone(),
         }];
@@ -718,7 +718,7 @@ impl Provider for ClaudeCodeProvider {
                 cmd.current_dir(cwd);
             }
         }
-        let mut io = ProcessIo::spawn(cmd)?;
+        let mut io = ProcessIo::spawn_one_shot(cmd)?;
         let mut events = vec![ProviderEvent::TurnStarted {
             turn_id: turn.id.clone(),
         }];

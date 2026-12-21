@@ -1493,6 +1493,7 @@ case "$1" in
     --version) echo 2.6.6 ;;
     models) printf 'other/one\nplan/two\n' ;;
     run)
+        if read -r unexpected; then exit 1; fi
         sleep 1.3
         echo '{"type":"text","part":{"text":"fixture completed"}}'
         ;;

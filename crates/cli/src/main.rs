@@ -737,17 +737,28 @@ fn find_api_mode_for_runtime(
 
 fn register_cli_agents(reg: &mut ProviderRegistry, config: &AppConfig) -> CliResult<usize> {
     let mut count = 0;
+    let pool = config.providers.subscription_models.as_ref();
+    let allowed = |name: &str| pool.is_none_or(|entries| entries.contains_key(name));
     let opencode = CliAgentConfig::opencode();
-    if discovery::detect_command(&opencode.command).installed && reg.get("opencode").is_none() {
+    if allowed("opencode")
+        && discovery::detect_command(&opencode.command).installed
+        && reg.get("opencode").is_none()
+    {
         reg.register(Box::new(OpenCodeProvider::new(opencode)))
             .map_err(CliError::from)?;
         count += 1;
     }
     let claude = CliAgentConfig::claude_code();
-    if discovery::detect_command(&claude.command).installed && reg.get("claude-code").is_none() {
+    if allowed("claude-code")
+        && discovery::detect_command(&claude.command).installed
+        && reg.get("claude-code").is_none()
+    {
         reg.register(Box::new(ClaudeCodeProvider::new(claude)))
             .map_err(CliError::from)?;
         count += 1;
+    }
+    if pool.is_some() {
+        return Ok(count);
     }
     if register_antigravity(reg, config)? {
         count += 1;
@@ -845,6 +856,19 @@ fn build_registry_with(
         Ok(n)
     };
 
+    let pool = config.providers.subscription_models.as_ref();
+    if let Some(pool) = pool {
+        let id = if selector == "claude" {
+            "claude-code"
+        } else {
+            selector
+        };
+        if id != "auto" && !pool.contains_key(id) {
+            return Err(CliError::env(format!(
+                "Provider {id} is outside the subscription pool."
+            )));
+        }
+    }
     match selector {
         "fake" => {
             let mut provider = FakeProvider::new("fake");
@@ -873,20 +897,26 @@ fn build_registry_with(
         }
         "codex" => {
             register_codex(&mut reg)?;
-            let _ = register_configured(&mut reg)?;
+            if pool.is_none() {
+                register_configured(&mut reg)?;
+            }
             Ok((reg, Some("codex".into())))
         }
         "auto" => {
             let mut count = 0usize;
             let mut notes: Vec<String> = Vec::new();
-            match register_codex(&mut reg) {
-                Ok(()) => count += 1,
-                Err(e) => notes.push(e.message),
+            if pool.is_none_or(|entries| entries.contains_key("codex")) {
+                match register_codex(&mut reg) {
+                    Ok(()) => count += 1,
+                    Err(e) => notes.push(e.message),
+                }
             }
-            count += register_configured(&mut reg)?;
-            count += register_discovered_local(&mut reg, config)?;
             count += register_cli_agents(&mut reg, config)?;
-            count += register_connected_api_providers(&mut reg, config)?;
+            if pool.is_none() {
+                count += register_configured(&mut reg)?;
+                count += register_discovered_local(&mut reg, config)?;
+                count += register_connected_api_providers(&mut reg, config)?;
+            }
             if count == 0 && require_any {
                 return Err(CliError::env(if i18n::is_ru() {
                     format!(

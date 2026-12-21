@@ -649,7 +649,10 @@ fn subscription_pool_limits_automatic_routes_pins_and_fallbacks() {
 
     opts.provider = Some("opencode".into());
     opts.model = Some("fake-deep".into());
-    assert!(run_task(&store, &config, &reg, &opts, &mut DenyAllApprovals).is_err());
+    let rejected = run_task(&store, &config, &reg, &opts, &mut DenyAllApprovals).unwrap();
+    assert!(!rejected.ok);
+    assert!(rejected.turns.is_empty());
+    assert!(rejected.error.unwrap().contains("fake-deep"));
 }
 
 #[test]

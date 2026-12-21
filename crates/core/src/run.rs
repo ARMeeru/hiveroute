@@ -1472,6 +1472,14 @@ pub fn run_task_with_observer(
             store.list_disabled_models()?.into_iter().collect();
         for snap in &mut snapshots {
             retain_enabled_models(snap, &disabled);
+            if let Some(pool) = &config.providers.subscription_models {
+                let allowed = pool.get(&snap.id);
+                snap.models
+                    .retain(|model| allowed.is_some_and(|ids| ids.contains(&model.id)));
+                if snap.models.is_empty() && snap.last_error.is_none() {
+                    snap.last_error = Some("no enabled model in the subscription pool".into());
+                }
+            }
         }
         let stats = store.model_stats()?;
         let mut candidates = Vec::new();

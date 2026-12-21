@@ -1473,3 +1473,29 @@ fn providers_models_json_shape_and_unknown_provider_error() {
     assert_eq!(value["models"], serde_json::json!([]));
     assert!(value["error"].as_str().is_some_and(|e| !e.is_empty()));
 }
+
+#[test]
+fn fork_disables_upstream_updates() {
+    let dir = TempDir::new().unwrap();
+    for flag in ["--check", "--install"] {
+        let out = hive()
+            .env("HIVE_DATA_DIR", dir.path())
+            .env("HIVE_GITHUB_API_BASE", "http://127.0.0.1:1")
+            .args(["update", flag, "--json"])
+            .assert()
+            .code(if flag == "--install" { 1 } else { 0 })
+            .get_output()
+            .stdout
+            .clone();
+        let result = parse_json(&out);
+        assert_eq!(result["error"], "Self-updates are disabled in this fork.");
+        assert_eq!(result["current"], env!("CARGO_PKG_VERSION"));
+        if flag == "--check" {
+            assert_eq!(result["updateAvailable"], false);
+            assert!(result["releaseUrl"].is_null());
+        } else {
+            assert_eq!(result["updated"], false);
+            assert!(result["installedPath"].is_null());
+        }
+    }
+}

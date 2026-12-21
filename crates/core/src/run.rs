@@ -572,6 +572,12 @@ fn execute_provider_turn(
         }
     };
 
+    // These CLI adapters collect one complete invocation per stream_events call.
+    // A short polling timeout would discard the pending turn before it finishes.
+    let buffered_cli = matches!(
+        guard.kind(),
+        hive_providers::ProviderKind::OpenCode | hive_providers::ProviderKind::ClaudeCode
+    );
     let event_timeout = Duration::from_secs(config.router.event_timeout_secs.max(1));
     let overall_deadline =
         Instant::now() + Duration::from_secs(config.router.turn_timeout_secs.max(1));
@@ -597,7 +603,13 @@ fn execute_provider_turn(
             )));
             break;
         }
-        match guard.stream_events(&handle, event_timeout) {
+        let remaining = overall_deadline.saturating_duration_since(Instant::now());
+        let wait = if buffered_cli {
+            remaining
+        } else {
+            event_timeout.min(remaining)
+        };
+        match guard.stream_events(&handle, wait) {
             Ok(events) if events.is_empty() => {
                 if terminal.is_some() {
                     break;
@@ -738,7 +750,7 @@ fn execute_provider_turn(
                 }
             }
             Err(ProviderError::Timeout(_)) => {
-                if Instant::now() > overall_deadline {
+                if buffered_cli || Instant::now() >= overall_deadline {
                     fatal = Some(ProviderError::Timeout(Duration::from_secs(
                         config.router.turn_timeout_secs,
                     )));

@@ -140,8 +140,7 @@ workspace — no separate commands needed to start:
   models are hidden from the `/model` picker and excluded from auto, pinned and fallback routing
   (preferences persist in SQLite).
 - `hive suggest [--open] [--json]` prints/opens the GitHub feature-request form.
-- `hive update --check [--json]` checks GitHub Releases; `hive update --install [--json]`
-  downloads the platform archive, verifies `SHA256SUMS.txt` and replaces the running binary.
+- Self-updates are disabled in this fork. Rebuild from a reviewed commit.
 - The desktop app uses the real core (`hive ui snapshot --json` plus doctor/providers catalog)
   instead of demo data, and exposes provider connection and GitHub update/feedback controls in
   Settings.

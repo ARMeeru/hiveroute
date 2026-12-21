@@ -1396,8 +1396,8 @@ const COMMANDS: &[SlashCommand] = &[
     SlashCommand {
         name: "/update",
         usage: "/update [check|install]",
-        desc_en: "check GitHub Releases or install the update",
-        desc_ru: "проверить релизы GitHub или установить обновление",
+        desc_en: "self-updates disabled in this fork",
+        desc_ru: "самообновление отключено в этой версии",
         aliases: &[],
     },
     SlashCommand {

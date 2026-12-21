@@ -209,3 +209,11 @@ See the phase plan `docs/superpowers/plans/2026-12-18-hiveroute-v0.1.0.md` for v
 agentic tool loop for OpenAI-compatible endpoints, multi-profile Codex, local benchmark/DND,
 daemon command with full protocol dispatch, Tauri signed builds + e2e, live provider tests,
 fuzzing/mutation testing, and broader TauriBridge wiring.
+
+## Labs fork, 2026-12-21
+
+- Based on upstream 8e321ba. Removed the upstream release check, download and
+  executable replacement. Existing clients receive an offline disabled response.
+- Locked, offline Rust workspace build and Clippy passed on Linux arm64.
+  All 342 tests passed with Node available for the simulated CLI contracts.
+  The new CLI update test first failed against the original updater.

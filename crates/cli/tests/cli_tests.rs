@@ -1211,7 +1211,7 @@ fn ui_snapshot_reflects_real_store_without_demo_data() {
 }
 
 #[test]
-fn suggest_and_update_check_contracts_without_network() {
+fn suggest_contract_without_network() {
     let out = hive()
         .args(["suggest", "--json"])
         .assert()
@@ -1225,26 +1225,6 @@ fn suggest_and_update_check_contracts_without_network() {
         "https://github.com/endeprys/hiveroute/issues/new?template=feature_request.yml"
     );
     assert_eq!(suggest["opened"], false);
-
-    // Point at a closed local port so the check fails fast and deterministically.
-    let dir = TempDir::new().unwrap();
-    let out = hive()
-        .env("HIVE_DATA_DIR", dir.path().join("data"))
-        .env("HIVE_GITHUB_API_BASE", "http://127.0.0.1:1")
-        .args(["update", "--check", "--json"])
-        .assert()
-        .code(0)
-        .get_output()
-        .stdout
-        .clone();
-    let check = parse_json(&out);
-    assert_eq!(check["current"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(check["updateAvailable"], false);
-    assert!(
-        check["error"].is_string(),
-        "expected transport error: {check}"
-    );
-    assert!(check["checkedAt"].is_string());
 }
 
 #[test]

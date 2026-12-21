@@ -28,9 +28,9 @@
 и зависимости Tauri.
 
 ```powershell
-git clone https://github.com/endeprys/hiveroute.git
+git clone --branch fix/labs-routing https://github.com/ARMeeru/hiveroute.git
 cd hiveroute
-cargo build --release -p hive-cli
+cargo build --locked --release -p hive-cli
 
 # интерактивное рабочее пространство (в стиле OpenCode): открыл и сразу работаешь
 .\target\release\hive.exe

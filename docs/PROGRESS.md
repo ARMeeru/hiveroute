@@ -217,3 +217,20 @@ fuzzing/mutation testing, and broader TauriBridge wiring.
 - Locked, offline Rust workspace build and Clippy passed on Linux arm64.
   All 342 tests passed with Node available for the simulated CLI contracts.
   The new CLI update test first failed against the original updater.
+
+### Labs verification, 2026-12-22
+
+- Added an opt-in CLI subscription pool. A fake CLI reproduced a short polling
+  timeout and a wait for stdin. The one-shot adapters now use the remaining
+  turn deadline and receive EOF. Interactive protocols keep their input pipe.
+- Linux arm64, locked offline build. All 345 workspace tests passed. Formatting,
+  strict Clippy, 27 all-feature router tests and 74 security tests passed.
+  Synthetic checks denied an approval, blocked a secret-shaped value before
+  recording history and left the sample directory unchanged.
+- All 55 web tests, Svelte checks and the frontend build passed.
+- Each of Codex, Claude Code and OpenCode returned the requested one-word
+  response from a dedicated directory. Auto mode considered exactly the
+  three configured models and chose Claude Code. Other OpenCode models
+  were excluded after an access denial and an inconclusive timeout.
+- No native desktop build, long-running evaluation, billing verification or
+  private project run. The CLI checks cover short prompts only.
